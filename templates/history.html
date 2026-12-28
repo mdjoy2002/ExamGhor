@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}পরীক্ষার ইতিহাস{% endblock %}
+{% block extra_head %}
+<style>
+    :root { --ink:#17251f; --green:#176b49; --line:#dce5df; --soft:#edf3ef; }
+    * { box-sizing:border-box; }
+    body { background:var(--soft); color:var(--ink); }
+    main { width:min(900px,calc(100% - 28px)); margin:36px auto; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; margin-bottom:16px; }
+    h1 { margin:0 0 16px; }
+    form { display:flex; gap:8px; }
+    input { flex:1; min-width:0; height:48px; border:1px solid #bdcbc3; border-radius:10px; padding:0 12px; font:700 16px "Kalpurush","Segoe UI","Trebuchet MS",Arial,sans-serif; text-transform:uppercase; }
+    button, .link { height:48px; border:0; border-radius:10px; background:var(--green); color:#fff; font:700 15px "Kalpurush","Segoe UI","Trebuchet MS",Arial,sans-serif; text-decoration:none; display:inline-grid; place-items:center; padding:0 14px; }
+    .error { padding:12px; background:#fff0ee; color:#8a2e22; border-radius:8px; }
+    .submission { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; }
+    .submission > div:first-child { min-width:0; }
+    .submission h2 { margin:0 0 6px; }
+    .meta { color:#66776f; }
+    .score { font-size:28px; font-weight:800; color:var(--green); }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    details { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+    summary { cursor:pointer; color:var(--green); font-weight:800; }
+    .review-list { display:grid; gap:10px; margin-top:12px; }
+    .review-item { padding:12px; border:1px solid var(--line); border-left:4px solid #a4b0aa; border-radius:10px; }
+    .review-item.correct { border-left-color:#176b49; background:#f7fbf9; }
+    .review-item.wrong { border-left-color:#b33a32; background:#fff9f8; }
+    .review-item.unanswered { border-left-color:#a4b0aa; }
+    .review-heading { font-weight:800; white-space:pre-line; }
+    .review-status { display:inline-block; margin-right:6px; border-radius:999px; padding:2px 8px; font-size:13px; background:#eee; }
+    .correct .review-status { color:#104932; background:#dcefe4; }
+    .wrong .review-status { color:#8a2e22; background:#fbe2df; }
+    .answers { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+    .answer { padding:8px; border:1px solid var(--line); border-radius:8px; background:white; }
+    .options { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .option { padding:6px 8px; border:1px solid var(--line); border-radius:7px; }
+    .option.selected { border:2px solid #b33a32; background:#fff4f2; }
+    .option.correct-answer { border:2px solid #176b49; background:#edf8f2; }
+    .option.selected.correct-answer { border-color:#176b49; background:#edf8f2; }
+    .stimulus { margin:8px 0; padding:9px; border-left:4px solid var(--green); background:#f1f5f2; line-height:1.6; }
+    .question-image { display:block; max-width:min(440px,100%); max-height:260px; object-fit:contain; margin:8px auto; }
+    @media(max-width:600px){
+      main { width:calc(100% - 20px); margin:20px auto; }
+      .card { padding:16px; }
+      form,.submission { grid-template-columns:minmax(0,1fr); display:grid; }
+      .actions a { text-align:center; }
+      .answers,.options { grid-template-columns:minmax(0,1fr); }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+  <main>
+    <section class="card">
+      <h1>পরীক্ষার ইতিহাস</h1>
+      <form method="get">
+        <input name="code" value="{{ code }}" maxlength="16" placeholder="History Code" required>
+        <button type="submit">খুঁজুন</button>
+      </form>
+    </section>
+    {% if error %}<div class="card error">{{ error }}</div>{% endif %}
+    {% for entry in submissions %}
+    {% with submission=entry.submission %}
+    <article class="card submission">
+      <div>
+        <h2>{{ submission.exam.title }}</h2>
+        <div class="meta">{{ submission.student_name }} · রোল/ID {{ submission.student_id }} · {{ submission.submitted_at }}</div>
+        <div class="actions">
+          <a class="link" href="/submission/{{ submission.id }}/pdf/?code={{ code }}&preview=1" target="_blank">PDF দেখুন</a>
+          <a class="link" href="/submission/{{ submission.id }}/pdf/?code={{ code }}">PDF ডাউনলোড</a>
+        </div>
+        <details>
+          <summary>উত্তর বিস্তারিত দেখুন ({{ submission.total }}টি প্রশ্ন)</summary>
+          <div class="review-list">
+            {% for item in entry.review %}
+            <article class="review-item{% if item.is_correct %} correct{% elif item.selected_letter %} wrong{% else %} unanswered{% endif %}">
+              {% if item.stimulus %}
+              <aside class="stimulus">
+                <strong>{{ item.stimulus.head }}</strong>
+                {% for line in item.stimulus.body %}<div>{{ line }}</div>{% endfor %}
+              </aside>
+              {% endif %}
+              {% if item.image_url %}<img class="question-image" src="{{ item.image_url }}" alt="প্রশ্নের চিত্র">{% endif %}
+              <div class="review-heading">
+                <span class="review-status">{% if item.is_correct %}সঠিক{% elif item.selected_letter %}ভুল{% else %}উত্তর দেননি{% endif %}</span>
+                {{ item.number }}. {{ item.text }}
+              </div>
+              <div class="answers">
+                <div class="answer"><strong>আপনার উত্তর:</strong>
+                  {% if item.selected_letter %}{{ item.selected_letter }}. {{ item.selected_text }}{% else %}{{ item.selected_text }}{% endif %}
+                </div>
+                <div class="answer"><strong>সঠিক উত্তর:</strong> {{ item.correct_letter }}. {{ item.correct_text }}</div>
+              </div>
+              <div class="options">
+                {% for option in item.options %}
+                <div class="option{% if option.letter == item.selected_letter %} selected{% endif %}{% if option.letter == item.correct_letter %} correct-answer{% endif %}">
+                  {{ option.letter }}. {{ option.text }}
+                  {% if option.letter == item.selected_letter %}<strong> — আপনার উত্তর</strong>{% endif %}
+                  {% if option.letter == item.correct_letter %}<strong> — সঠিক উত্তর</strong>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+      <div class="score">{{ submission.score }}/{{ submission.total }}</div>
+    </article>
+    {% endwith %}
+    {% endfor %}
+  </main>
+{% endblock %}
+{% block extra_scripts %}
+  <script>
+    const input=document.querySelector("input[name='code']");
+    input.addEventListener("input",function(){ this.value=this.value.toUpperCase(); });
+  </script>
+{% endblock %}

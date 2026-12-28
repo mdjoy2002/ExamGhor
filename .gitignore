@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+exam.db
+db.sqlite3
+media/
+.venv/
+venv/
+.env
+staticfiles/
+*.log
+question-check.txt

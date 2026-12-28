@@ -1,0 +1,58 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_field_sets %}
+<fieldset class="module">
+  <h2>পরীক্ষার বিস্তারিত উত্তর</h2>
+  {% if original %}
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0">
+    <div style="padding:12px;border-radius:8px;background:#eef7f2"><strong>শিক্ষার্থী</strong><br>{{ original.student_name }}</div>
+    <div style="padding:12px;border-radius:8px;background:#eef7f2"><strong>রোল/ID</strong><br>{{ original.student_id }}</div>
+    <div style="padding:12px;border-radius:8px;background:#eef7f2"><strong>History Code</strong><br><code>{{ original.history_code }}</code></div>
+  </div>
+  <div style="margin:10px 0 16px">
+    স্কোর: <strong>{{ original.score }}/{{ original.total }}</strong>
+    <a class="button" style="margin-left:10px" href="/submission/{{ original.id }}/pdf/?preview=1" target="_blank">PDF দেখুন</a>
+    <a class="button" style="margin-left:10px" href="/submission/{{ original.id }}/pdf/" target="_blank">PDF ডাউনলোড</a>
+  </div>
+  <div style="display:grid;gap:12px">
+    {% for item in original.get_review %}
+    <article style="border:1px solid #dce5df;border-left:5px solid {% if item.is_correct %}#176b49{% else %}#b33a32{% endif %};border-radius:10px;padding:14px;background:#fff">
+      {% if item.stimulus %}
+      <div style="padding:10px;margin-bottom:10px;border-left:4px solid #176b49;background:#f5faf7">
+        <strong>{{ item.stimulus.head }}</strong>
+        {% for line in item.stimulus.body %}<div>{{ line }}</div>{% endfor %}
+      </div>
+      {% endif %}
+      {% if item.image_url %}
+      <img src="{{ item.image_url }}" alt="প্রশ্নের চিত্র" style="display:block;max-width:520px;max-height:360px;margin:8px auto 14px">
+      {% endif %}
+      <div style="font-weight:700;margin-bottom:10px;white-space:pre-line">
+        <span style="display:inline-block;padding:3px 9px;border-radius:999px;margin-right:6px;background:{% if item.is_correct %}#dcefe4;color:#104932{% else %}#fbe2df;color:#8a2e22{% endif %}">
+          {% if item.is_correct %}সঠিক{% else %}ভুল{% endif %}
+        </span>
+        {{ item.number }}. {{ item.text }}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div style="padding:9px;border:1px solid #dce5df;border-radius:8px">
+          <strong>শিক্ষার্থীর উত্তর:</strong>
+          {% if item.selected_letter %}{{ item.selected_letter }}. {{ item.selected_text }}{% else %}উত্তর দেননি{% endif %}
+        </div>
+        <div style="padding:9px;border:1px solid #dce5df;border-radius:8px">
+          <strong>সঠিক উত্তর:</strong> {{ item.correct_letter }}. {{ item.correct_text }}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        {% for option in item.options %}
+        <div style="padding:8px;border-radius:8px;border:1px solid #dce5df;{% if option.letter == item.selected_letter %}background:#fff4f2;border:2px solid #b33a32;{% endif %}{% if option.letter == item.correct_letter %}background:#edf8f2;border:2px solid #176b49;{% endif %}">
+          {{ option.letter }}. {{ option.text }}
+          {% if option.letter == item.selected_letter %}<strong> — শিক্ষার্থীর উত্তর</strong>{% endif %}
+          {% if option.letter == item.correct_letter %}<strong> — সঠিক</strong>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</fieldset>
+{% endblock %}

@@ -1,0 +1,119 @@
+# Bangla MCQ Exam - Django
+
+Django admin panel থেকে Exam তৈরি এবং publish করা যাবে। ছাত্ররা Exam Code দিয়ে ওয়েবসাইট থেকে পরীক্ষা দিতে পারবে।
+
+## লোকাল রান
+
+```bash
+py -3 -m pip install -r requirements.txt
+py -3 manage.py migrate
+py -3 manage.py createsuperuser
+py -3 manage.py runserver
+```
+
+- Admin: `http://127.0.0.1:8000/admin/`
+- Student: `http://127.0.0.1:8000/join/`
+
+## Django Admin এ প্রশ্নের ফরম্যাট
+
+Admin-এর **প্রশ্ন** field-এ এই format paste করুন:
+
+```text
+১. প্রশ্ন লেখা
+ক. প্রথম অপশন
+খ. দ্বিতীয় অপশন
+গ. তৃতীয় অপশন
+ঘ. চতুর্থ অপশন
+```
+
+**উত্তরমালা** field-এ লিখুন:
+
+```text
+১-ক
+২-খ
+```
+
+## PythonAnywhere Deploy
+
+1. GitHub-এ project push করে PythonAnywhere-এর Bash console থেকে clone করুন।
+2. Bash console-এ virtual environment তৈরি করে dependency install করুন:
+
+   ```bash
+   mkvirtualenv --python=/usr/bin/python3.12 examghor
+   cd ~/ExamGhor
+   pip install -r requirements.txt
+   cp .env.example .env
+   ```
+
+3. `.env`-এ `DJANGO_SECRET_KEY`-এর জন্য নতুন random key, `DJANGO_ALLOWED_HOSTS`-এ আপনার PythonAnywhere domain এবং SMTP details বসান। `.env` Git-এ ignore করা আছে—এটি GitHub-এ push করবেন না।
+4. PythonAnywhere Web tab-এ Manual Configuration দিয়ে web app তৈরি করে virtualenv হিসেবে `examghor` নির্বাচন করুন।
+5. Web tab-এর WSGI configuration file-এ Django section-এ project path-টি `manage.py`-এর directory-তে এবং settings module-টি `examproject.settings`-এ সেট করুন। Save করার পর Bash console-এ migrate ও static collect করুন:
+
+   ```bash
+   python manage.py migrate
+   python manage.py collectstatic --noinput
+   python manage.py createsuperuser
+   ```
+
+6. Web tab-এ static files mapping যোগ করুন: URL `/static/` → project-এর `staticfiles` directory। তারপর web app **Reload** করুন।
+
+`DJANGO_SECRET_KEY` তৈরি করতে চালান:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+`.env`-এর values `settings.py`-তে `python-dotenv` দিয়ে load হয়, তাই web app ও management commands দুটোতেই পাওয়া যাবে। Environment variables সম্পর্কে PythonAnywhere-এর [official guide](https://help.pythonanywhere.com/pages/EnvironmentVariables/) দেখুন।
+
+SQLite database, uploaded `media/` এবং `.env` GitHub-এ অন্তর্ভুক্ত নয়। নতুন deployment-এ `migrate` ও `createsuperuser` চালিয়ে data তৈরি করুন। আগের exam বা uploaded image রাখতে চাইলে database ও media আলাদাভাবে secure উপায়ে transfer করুন।
+
+PDF generation-এ Playwright Chromium লাগে; PythonAnywhere-এ deploy করার আগে Chromium/system dependency support যাচাই করুন।
+
+## Render/Railway/অন্যান্য Python Hosting
+
+- Build command: `pip install -r requirements.txt && python manage.py collectstatic --noinput`
+- Start command: `gunicorn examproject.wsgi:application`
+- ৮০০০ বা প্ল্যাটফর্ম প্রদত্ত PORT নয়, Gunicorn চালাতে উপরের Start command যথেষ্ট।
+- PDF তৈরি করতে Chromium browser-ও লাগবে: deploy build-এর সময় `python -m playwright install chromium` চালান। Linux hosting-এ Chromium-এর system dependencies-ও উপলভ্য থাকতে হবে।
+
+## ফলাফল ইমেইল
+
+পরীক্ষার পেজে নাম ও রোল/ID-এর পাশাপাশি ছাত্র ঐচ্ছিকভাবে ইমেইল দিতে পারবে। জমা দিলে ফলাফল, প্রাপ্ত নম্বর এবং History Code ইমেইলে পাঠানো হবে।
+
+SMTP চালু করতে `.env.example`-কে `.env` করে actual values দিন, অথবা hosting provider-এর environment-variable settings ব্যবহার করুন:
+
+```text
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+DJANGO_EMAIL_HOST=smtp.example.com
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=your-email@example.com
+DJANGO_EMAIL_HOST_PASSWORD=your-app-password
+DJANGO_EMAIL_USE_TLS=1
+DJANGO_DEFAULT_FROM_EMAIL=Exam Ghor <your-email@example.com>
+```
+
+## প্রশ্ন ফরম্যাট
+
+```text
+১. বাংলাদেশের রাজধানী কোনটি?
+ক. ঢাকা
+খ. চট্টগ্রাম
+গ. রাজশাহী
+ঘ. খুলনা
+২. ২ + ২ = কত?
+ক. ৩
+খ. ৪
+গ. ৫
+ঘ. ৬
+```
+
+উত্তরমালা:
+
+```text
+১-ক
+২-খ
+```
+
+চিত্রযুক্ত প্রশ্নের Admin-এ **প্রশ্নের চিত্রসমূহ** inline section থেকে `প্রশ্ন নম্বর` ও চিত্র upload করুন। প্রশ্নের মধ্যে `[৫]`, `[ছবি ৫]` অথবা `ছবি ৫` marker লিখলেও ওই নম্বর সনাক্ত হবে।
+
+অপশনগুলো পৃথক লাইনে বা একই লাইনে একসাথে থাকতে পারে।

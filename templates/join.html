@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}পরীক্ষা শুরু | Exam Ghor{% endblock %}
+{% block extra_head %}
+<style>
+  :root { --ink:#1f2a6b; --teal:#00806f; --sun:#ffbe0b; --coral:#ff5d4d; --muted:#5d678f;
+    --site-deep:#1f2a6b; --site-green:#00806f; --site-soft:#fffaf0; --site-mark:#ffbe0b; }
+  body { background:#fffaf0 repeating-linear-gradient(transparent 0 31px,#e3ecff 31px 32px); }
+  .jn { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); width:min(880px,calc(100% - 28px)); margin:32px auto; overflow:hidden;
+    background:#fff; color:var(--ink); border:2px solid var(--ink); border-radius:22px; box-shadow:8px 8px 0 rgba(31,42,107,.16); }
+  .jn button, .jn input { font-family:"Kalpurush","Segoe UI",sans-serif; }
+  .jn :focus-visible { outline:3px solid var(--coral); outline-offset:2px; }
+
+  .side { padding:30px; background:var(--ink); color:#fff; }
+  .side h2 { margin:0 0 16px; font-size:22px; }
+  .side ol { margin:0; padding:0; list-style:none; counter-reset:s; }
+  .side li { counter-increment:s; display:flex; gap:12px; margin-bottom:14px; line-height:1.6; }
+  .side li::before { content:counter(s,bengali); flex:0 0 28px; height:28px; border-radius:50%; background:var(--sun); color:var(--ink); text-align:center; font-weight:800; line-height:28px; }
+  .owl { display:block; width:130px; margin:18px auto 0; }
+  .wing { transition:transform .4s; }
+  .shy .left { transform:translate(34px,-38px); }
+  .shy .right { transform:translate(-34px,-38px); }
+
+  .main { padding:36px 32px; align-self:center; }
+  .main h1 { margin:0 0 4px; font-size:clamp(25px,6vw,32px); }
+  .lead { margin:0 0 22px; color:var(--muted); }
+  .alert { margin-bottom:16px; padding:12px 14px; border-left:5px solid var(--coral); border-radius:8px; background:#fff0ee; color:#8a2e22; animation:shake .4s 2; }
+  @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:800; }
+  .paste { border:0; background:none; color:var(--teal); font-size:15px; font-weight:800; cursor:pointer; }
+  .code { width:100%; height:64px; border:2px solid #c3cbe6; border-radius:14px; text-align:center; font-size:26px; font-weight:800; letter-spacing:.22em; color:var(--ink); text-transform:uppercase; }
+  .code::placeholder { color:#b5bcd8; }
+  .code:focus { border-color:var(--ink); }
+  .hint { display:flex; justify-content:space-between; margin:6px 2px 16px; font-size:14px; color:var(--muted); }
+  .check { display:flex; gap:10px; margin-bottom:16px; cursor:pointer; line-height:1.5; }
+  .check input { width:19px; height:19px; accent-color:var(--teal); }
+  .go { width:100%; height:54px; border:2px solid var(--ink); border-radius:14px; background:var(--sun); color:var(--ink); font-size:18px; font-weight:800; box-shadow:0 4px 0 var(--ink); cursor:pointer; }
+  .go:active { transform:translateY(4px); box-shadow:none; }
+  .go:disabled { opacity:.6; cursor:wait; }
+
+  @media(max-width:700px) { .jn { grid-template-columns:1fr; } .main { order:-1; padding:26px 20px; } .side { padding:24px 20px; } }
+  @media(max-width:380px) { .jn { width:calc(100% - 20px); margin:18px auto; } .main { padding:22px 14px; } .side { padding:20px 14px; } .code { font-size:22px; } }
+  @media(prefers-reduced-motion:reduce) { .alert { animation:none; } .wing { transition:none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="jn">
+  <aside class="side">
+    <h2>শুরু করার আগে</h2>
+    <ol>
+      <li>শিক্ষকের দেওয়া Exam Code হাতের কাছে রাখো।</li>
+      <li>ইন্টারনেট সংযোগ ঠিক আছে কিনা দেখে নাও।</li>
+      <li>শান্ত জায়গায় বসো, প্রতিটি প্রশ্ন মন দিয়ে পড়ো।</li>
+    </ol>
+    <svg class="owl" id="owl" viewBox="0 0 200 190" aria-hidden="true">
+      <path d="M50 55L45 15l40 25zM150 55l5-40-40 25z" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="108" rx="68" ry="76" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="140" rx="40" ry="36" fill="#fff0c9"/>
+      <circle cx="76" cy="88" r="25" fill="#fff"/><circle cx="124" cy="88" r="25" fill="#fff"/>
+      <circle cx="78" cy="90" r="11" fill="#1f2a6b"/><circle cx="122" cy="90" r="11" fill="#1f2a6b"/>
+      <path d="M90 108h20l-10 16z" fill="#ffbe0b"/>
+      <ellipse class="wing left" cx="42" cy="128" rx="22" ry="40" fill="#e56a22"/>
+      <ellipse class="wing right" cx="158" cy="128" rx="22" ry="40" fill="#e56a22"/>
+    </svg>
+  </aside>
+
+  <section class="main">
+    <h1>পরীক্ষায় যোগ দিন</h1>
+    <p class="lead">নিচের ঘরে তোমার Exam Code লেখো।</p>
+    {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" id="joinForm">
+      {% csrf_token %}
+      <div class="row">
+        <label for="code">Exam Code</label>
+        <button type="button" class="paste" id="paste" hidden>📋 পেস্ট করুন</button>
+      </div>
+      <input class="code" id="code" name="code" value="{{ request.GET.code }}" required maxlength="12" placeholder="ABCD123" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="hint"><span>সর্বোচ্চ ১২ অক্ষর</span><span id="count">০/১২</span></div>
+      <label class="check"><input type="checkbox" required> <span>আমি প্রস্তুত এবং নিজে নিজে পরীক্ষা দেব।</span></label>
+      <button type="submit" class="go" id="go">পরীক্ষা খুলুন</button>
+    </form>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var code = $("code"), go = $("go"), owl = $("owl");
+
+  function clean() {
+    code.value = code.value.toUpperCase().replace(/\s/g, "");
+    $("count").textContent = code.value.length.toLocaleString("bn-BD") + "/১২";
+  }
+  code.addEventListener("input", clean);
+  code.addEventListener("focus", function () { owl.classList.add("shy"); });
+  code.addEventListener("blur", function () { owl.classList.remove("shy"); });
+  clean();
+
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    $("paste").hidden = false;
+    $("paste").onclick = function () {
+      navigator.clipboard.readText().then(function (text) {
+        code.value = text.replace(/\s/g, "").slice(0, 12);
+        clean();
+      }).catch(function () { code.focus(); });
+    };
+  }
+
+  // Stop double submits
+  $("joinForm").addEventListener("submit", function () {
+    go.disabled = true;
+    go.textContent = "খোলা হচ্ছে…";
+  });
+  window.addEventListener("pageshow", function () {
+    go.disabled = false;
+    go.textContent = "পরীক্ষা খুলুন";
+  });
+})();
+</script>
+{% endblock %}

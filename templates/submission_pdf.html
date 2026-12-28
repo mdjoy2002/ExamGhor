@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @font-face {
+      font-family: "ExamBangla";
+      src: url("{{ font_url }}");
+      font-weight: normal;
+    }
+    @page {
+      size: A4 portrait;
+      margin: 8mm 8mm 8mm 8mm;
+      @bottom-left {
+        content: "{{ exam.pdf_footer_text|escapejs }}";
+        font-family: "ExamBangla";
+        font-size: 7pt;
+        color: #666;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "ExamBangla";
+        font-size: 7pt;
+        color: #666;
+      }
+    }
+    {% if exam.pdf_header_first_page_only %}
+    @page :first { margin-top: 8mm; }
+    {% else %}
+    @page { margin-top: 44mm; }
+    {% endif %}
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "ExamBangla", "Noto Sans Bengali", serif;
+      color: #111;
+      font-size: {{ exam.pdf_font_size }}pt;
+      line-height: 1.3;
+    }
+    .watermark {
+      {% if exam.pdf_watermark_enabled %}
+      position: fixed;
+      left: 18%;
+      top: 42%;
+      z-index: -1;
+      transform: rotate(-30deg);
+      text-align: center;
+      color: rgba(100, 100, 100, 0.12);
+      font-size: 22pt;
+      font-weight: bold;
+      white-space: nowrap;
+      {% else %}
+      display: none;
+      {% endif %}
+    }
+    .watermark small { display: block; font-size: 13pt; }
+    .exam-header {
+      border: 1px solid #222;
+      text-align: center;
+      padding: 2mm 4mm;
+      margin: 0 0 2mm;
+    }
+    {% if not exam.pdf_header_first_page_only %}
+    .exam-header { position: fixed; top: 3mm; left: 8mm; right: 8mm; z-index: 20; background: #fff; }
+    {% endif %}
+    .institution { font-size: 11pt; font-weight: bold; }
+    .exam-title { font-size: 13pt; font-weight: bold; margin-top: 0.5mm; }
+    .meta { margin-top: 1mm; font-size: 8pt; }
+    .instruction { margin-top: 1mm; font-size: 8pt; font-weight: bold; }
+    .student-row {
+      display: table;
+      width: 100%;
+      margin-top: 1mm;
+      font-size: 8pt;
+    }
+    .student-row span { display: table-cell; width: 33.33%; text-align: left; }
+    .student-row span:nth-child(2) { text-align: center; }
+    .student-row span:last-child { text-align: right; }
+    .exam-content {
+      column-count: {{ exam.pdf_columns }};
+      column-fill: auto;
+      column-gap: 4mm;
+      column-rule: 0.35mm solid #bbb;
+      word-break: keep-all;
+      overflow-wrap: normal;
+      hyphens: none;
+    }
+    .question {
+      break-inside: avoid;
+      margin: 0 0 3mm;
+      border: 0;
+      word-break: keep-all;
+      overflow-wrap: normal;
+      hyphens: none;
+    }
+    {% if exam.pdf_compact_layout %}
+    .question { break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
+    {% endif %}
+    .stimulus {
+      break-inside: avoid;
+      background: #f1f5f2;
+      border-left: 1mm solid #176b49;
+      padding: 1.5mm;
+      margin-bottom: 1.5mm;
+      font-size: 8pt;
+      word-break: keep-all;
+      overflow-wrap: normal;
+      hyphens: none;
+    }
+    .question-image {
+      max-width: 100%;
+      max-height: 38mm;
+      display: block;
+      margin: 2mm auto;
+      object-fit: contain;
+    }
+    .question-text { font-weight: bold; margin-bottom: 1mm; white-space: pre-line; }
+    .option { margin: 0.5mm 0 0.5mm 3mm; word-break: keep-all; overflow-wrap: normal; hyphens: none; }
+    .options { display: block; }
+    {% if exam.pdf_option_layout == "grid" %}
+    .options { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3mm; }
+    .options .option { margin-left: 0; }
+    {% endif %}
+    .correct-answer {
+      margin-top: 1mm;
+      color: #176b49;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="watermark">
+    {{ exam.pdf_watermark_text }}
+  </div>
+
+  <header class="exam-header">
+    {% if exam.institution %}<div class="institution">{{ exam.institution }}</div>{% endif %}
+    <div class="exam-title">{{ exam.title }}</div>
+    <div class="meta">
+      {% if exam.class_section %}শ্রেণি: {{ exam.class_section.name }}{% elif exam.class_name %}শ্রেণি: {{ exam.class_name }}{% endif %}
+      {% if exam.subject_section %}&nbsp; | &nbsp;বিষয়: {{ exam.subject_section.name }}{% elif exam.subject %}&nbsp; | &nbsp;বিষয়: {{ exam.subject }}{% endif %}
+      &nbsp; | &nbsp;সময়: {{ exam.duration }} মিনিট
+      {% if exam.full_marks %}&nbsp; | &nbsp;পূর্ণমান: {{ exam.full_marks }}{% endif %}
+      {% if exam.exam_date %}&nbsp; | &nbsp;তারিখ: {{ exam.exam_date }}{% endif %}
+    </div>
+    {% if exam.instruction %}<div class="instruction">{{ exam.instruction }}</div>{% endif %}
+    <div class="student-row">
+      <span>নাম: {{ submission.student_name }}</span>
+      <span>রোল/ID: {{ submission.student_id }}</span>
+      <span>স্কোর: {{ submission.score }}/{{ submission.total }}</span>
+    </div>
+  </header>
+
+  <main class="exam-content">
+    {% for item in review %}
+    <article class="question">
+      {% if item.stimulus %}
+      <aside class="stimulus">
+        <strong>{{ item.stimulus.head }}</strong>
+        {% for line in item.stimulus.body %}<div>{{ line }}</div>{% endfor %}
+      </aside>
+      {% endif %}
+      {% if item.image_url %}<img class="question-image" src="{{ item.image_url }}" alt="{{ item.number }} নম্বর প্রশ্নের চিত্র">{% endif %}
+      <div class="question-text">{{ item.number }}. {{ item.text }}</div>
+      <div class="options">
+      {% for option in item.options %}
+      <div class="option">{{ option.letter }}. {{ option.text }}</div>
+      {% endfor %}
+      </div>
+      <div class="correct-answer">সঠিক উত্তর: {{ item.correct_letter }}. {{ item.correct_text }}</div>
+    </article>
+    {% endfor %}
+  </main>
+</body>
+</html>

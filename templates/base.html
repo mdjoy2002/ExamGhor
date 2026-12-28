@@ -1,0 +1,254 @@
+{% load static %}
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Exam Ghor{% endblock %}</title>
+  <script>document.documentElement.classList.add("js");</script>
+  <style>
+    @font-face {
+      font-family: "Kalpurush";
+      src: url("{% static 'kalpurush.ttf' %}") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+      unicode-range: U+0980-09FF;
+    }
+    :root {
+      --site-ink:#14231d;
+      --site-green:#0f6b4a;
+      --site-deep:#0b2e22;
+      --site-mark:#ffc53d;
+      --site-line:#d8e4dd;
+      --site-soft:#f3f7f4;
+    }
+    *, *::before, *::after { box-sizing:border-box; }
+    html { min-height:100%; scroll-behavior:smooth; }
+    body {
+      min-height:100vh; margin:0; display:flex; flex-direction:column;
+      background:var(--site-soft); color:var(--site-ink);
+      font-family:"Kalpurush","Segoe UI","Trebuchet MS",Arial,sans-serif;
+    }
+    .site-content { flex:1; min-width:0; }
+    .site-header a:focus-visible, .site-header button:focus-visible,
+    .site-footer a:focus-visible, .site-top:focus-visible { outline:3px solid var(--site-mark); outline-offset:2px; }
+
+    /* Header */
+    .site-header {
+      position:sticky; top:0; z-index:100;
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;
+      padding:12px max(16px,5vw);
+      background:var(--site-deep); color:#fff;
+      box-shadow:0 6px 20px rgba(11,46,34,.2);
+    }
+    .is-exam .site-header { position:relative; }
+    .site-progress { position:absolute; left:0; bottom:0; height:3px; width:100%; background:var(--site-mark); transform:scaleX(0); transform-origin:left; }
+    .site-brand { display:flex; align-items:center; gap:11px; color:#fff; text-decoration:none; }
+    .site-logo { display:grid; grid-template-columns:repeat(2,17px); gap:3px; }
+    .site-logo i {
+      width:17px; height:17px; border-radius:50%; border:1.5px solid #9fd3bd;
+      font-style:normal; font-size:10px; line-height:14px; text-align:center;
+    }
+    .site-logo i.marked { background:var(--site-mark); border-color:var(--site-mark); color:var(--site-deep); }
+    .site-brand:hover i { background:var(--site-mark); border-color:var(--site-mark); color:var(--site-deep); }
+    .site-name { display:block; font-size:24px; font-weight:800; line-height:1.1; }
+    .site-tag { display:block; font-size:13px; color:#b9dccd; }
+    .site-nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+    .site-nav a { padding:9px 16px; border-radius:999px; color:#fff; font-weight:700; text-decoration:none; }
+    .site-nav a:hover { background:rgba(255,255,255,.12); }
+    .site-nav a.site-cta { background:var(--site-mark); color:var(--site-deep); }
+    .site-nav a.site-cta:hover { background:#ffd56e; }
+    .site-tools { display:flex; gap:6px; }
+    .site-tools button, .site-menu {
+      min-width:38px; height:38px; border:1px solid rgba(255,255,255,.28); border-radius:10px;
+      background:transparent; color:#fff; font:700 15px inherit; cursor:pointer;
+    }
+    .site-tools button:hover, .site-menu:hover { background:rgba(255,255,255,.12); }
+    .site-menu { display:none; padding:0 14px; }
+    .site-offline { padding:10px 16px; background:#b42318; color:#fff; text-align:center; font-weight:700; }
+
+    /* Footer */
+    .site-footer { background:var(--site-deep); color:#d9ece3; padding:40px max(18px,5vw) 18px; border-top:4px solid var(--site-mark); }
+    .site-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr); gap:30px; }
+    .site-grid > *, .site-bottom > * { min-width:0; }
+    .site-footer h2 { margin:0 0 10px; font-size:18px; color:#fff; }
+    .site-footer p { margin:0; line-height:1.7; max-width:46ch; }
+    .site-footer ul { list-style:none; margin:0; padding:0; line-height:2; }
+    .site-footer a { color:#d9ece3; text-decoration:none; }
+    .site-footer a:hover { color:var(--site-mark); text-decoration:underline; }
+    .site-clock { display:block; font-size:30px; font-weight:800; color:var(--site-mark); font-variant-numeric:tabular-nums; }
+    .site-bottom { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:30px; padding-top:16px; border-top:1px solid rgba(255,255,255,.15); font-size:14px; }
+    .site-dev { padding:6px 14px; border:1px solid rgba(255,197,61,.5); border-radius:999px; }
+    .site-dev strong { color:var(--site-mark); }
+    .site-social { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .site-social a { padding:6px 12px; border:1px solid rgba(217,236,227,.4); border-radius:999px; }
+    .site-top {
+      position:fixed; right:16px; bottom:16px; z-index:99; width:46px; height:46px;
+      border:2px solid #fff; border-radius:50%; background:var(--site-green); color:#fff;
+      font-size:20px; cursor:pointer; box-shadow:0 6px 16px rgba(0,0,0,.25);
+    }
+    .site-top[hidden], .site-offline[hidden], .site-tools button[hidden] { display:none; }
+
+    @media(max-width:760px) {
+      .site-grid { grid-template-columns:1fr; }
+      .js .site-menu { display:block; }
+      .site-nav { width:100%; flex-direction:column; align-items:stretch; }
+      .js .site-nav { display:none; }
+      .js .site-nav.open { display:flex; }
+      .site-nav a { text-align:center; }
+      .site-tools { justify-content:center; }
+    }
+    @media(max-width:420px) {
+      .site-footer { padding:28px 16px 16px; }
+      .site-bottom { flex-direction:column; }
+      .site-social { align-items:flex-start; }
+      .site-dev { border-radius:12px; }
+    }
+    @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+    @media print { .site-header, .site-footer, .site-top, .site-offline { display:none !important; } }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body{% if request.resolver_match.url_name == "take_exam" %} class="is-exam"{% endif %}>
+  <header class="site-header">
+    {% if request.resolver_match.url_name == "home" %}
+    <span class="site-brand">
+    {% else %}
+    <a class="site-brand" href="{% url 'home' %}">
+    {% endif %}
+      <span class="site-logo" aria-hidden="true"><i>ক</i><i class="marked">খ</i><i>গ</i><i>ঘ</i></span>
+      <span>
+        <span class="site-name">Exam Ghor</span>
+        <span class="site-tag">অনলাইন MCQ পরীক্ষা</span>
+      </span>
+    {% if request.resolver_match.url_name == "home" %}
+    </span>
+    {% else %}
+    </a>
+    {% endif %}
+
+    <button type="button" class="site-menu" id="siteMenu" aria-expanded="false" aria-controls="siteNav">☰ মেনু</button>
+
+    <nav class="site-nav" id="siteNav" aria-label="প্রধান মেনু">
+      {% if request.resolver_match.url_name != "home" %}
+      <a href="{% url 'home' %}">হোম</a>
+      {% endif %}
+      {% if request.resolver_match.url_name != "history" %}
+      <a href="{% url 'history' %}">পরীক্ষার ইতিহাস</a>
+      {% endif %}
+      {% if request.resolver_match.url_name != "join" and request.resolver_match.url_name != "take_exam" %}
+      <a class="site-cta" href="{% url 'join' %}">পরীক্ষায় যোগ দিন</a>
+      {% endif %}
+      <span class="site-tools">
+        <button type="button" id="siteSmaller" title="লেখা ছোট করুন" aria-label="লেখা ছোট করুন">অ−</button>
+        <button type="button" id="siteBigger" title="লেখা বড় করুন" aria-label="লেখা বড় করুন">অ+</button>
+        <button type="button" id="siteFull" title="ফুল স্ক্রিন" aria-label="ফুল স্ক্রিন" hidden>⛶</button>
+      </span>
+    </nav>
+    <span class="site-progress" id="siteProgress" aria-hidden="true"></span>
+  </header>
+
+  <div class="site-offline" id="siteOffline" role="alert" hidden>ইন্টারনেট সংযোগ নেই। সংযোগ ফিরে না আসা পর্যন্ত পেজ রিলোড বা সাবমিট করবেন না।</div>
+
+  <div class="site-content" id="siteContent">
+    {% block content %}{% endblock %}
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-grid">
+      <div>
+        <h2>Exam Ghor</h2>
+        <p>শিক্ষার্থীদের অনলাইন MCQ পরীক্ষার ঘর। পরীক্ষায় যোগ দিন, উত্তর দিন, আর আগের পরীক্ষাগুলো ইতিহাসে দেখে নিজের অগ্রগতি যাচাই করুন।</p>
+      </div>
+      <div>
+        <h2>দ্রুত লিংক</h2>
+        <ul>
+          <li><a href="{% url 'home' %}">হোম</a></li>
+          {% if request.resolver_match.url_name != "take_exam" %}
+          <li><a href="{% url 'join' %}">পরীক্ষায় যোগ দিন</a></li>
+          {% endif %}
+          <li><a href="{% url 'history' %}">পরীক্ষার ইতিহাস</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>এখন সময়</h2>
+        <span class="site-clock" id="siteClock">--:--</span>
+        <span id="siteDate"></span>
+      </div>
+    </div>
+    <div class="site-bottom">
+      <span>© {% now "Y" %} Exam Ghor. সর্বস্বত্ব সংরক্ষিত।</span>
+      <div class="site-social">
+        <span class="site-dev">Website design &amp; developed by: <strong>Md. Imtiaz Sarder</strong></span>
+        <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer" aria-label="Facebook-এ Md. Imtiaz Sarder-এর সঙ্গে যোগাযোগ করুন">Facebook</a>
+        <a href="https://wa.me/8801736712955" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp-এ যোগাযোগ করুন">WhatsApp</a>
+      </div>
+    </div>
+  </footer>
+
+  <button type="button" class="site-top" id="siteTop" aria-label="উপরে যান" hidden>↑</button>
+
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var nav = $("siteNav"), menu = $("siteMenu");
+
+    menu.addEventListener("click", function () {
+      menu.setAttribute("aria-expanded", nav.classList.toggle("open"));
+    });
+
+    // Text size, remembered on this device
+    var size = 1;
+    try { size = parseFloat(localStorage.getItem("siteZoom")) || 1; } catch (e) {}
+    function zoom(step) {
+      size = Math.min(1.3, Math.max(0.9, size + step));
+      $("siteContent").style.zoom = size;
+      try { localStorage.setItem("siteZoom", size); } catch (e) {}
+    }
+    $("siteSmaller").onclick = function () { zoom(-0.1); };
+    $("siteBigger").onclick = function () { zoom(0.1); };
+    zoom(0);
+
+    if (document.documentElement.requestFullscreen) {
+      $("siteFull").hidden = false;
+      $("siteFull").onclick = function () {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen();
+      };
+    }
+
+    function network() { $("siteOffline").hidden = navigator.onLine; }
+    window.addEventListener("online", network);
+    window.addEventListener("offline", network);
+    network();
+
+    function scrolled() {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      $("siteProgress").style.transform = "scaleX(" + (max > 0 ? window.scrollY / max : 0) + ")";
+      $("siteTop").hidden = window.scrollY < 400;
+    }
+    window.addEventListener("scroll", scrolled, { passive: true });
+    $("siteTop").onclick = function () { window.scrollTo({ top: 0 }); };
+    scrolled();
+
+    function tick() {
+      var now = new Date();
+      $("siteClock").textContent = now.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit", second: "2-digit" });
+      $("siteDate").textContent = now.toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    // Ask before leaving a running exam through header or footer links
+    if (document.body.classList.contains("is-exam")) {
+      document.querySelectorAll(".site-header a, .site-footer a").forEach(function (link) {
+        link.addEventListener("click", function (e) {
+          if (!confirm("পরীক্ষা চলছে। এই পেজ ছেড়ে গেলে উত্তর হারিয়ে যেতে পারে। যেতে চান?")) e.preventDefault();
+        });
+      });
+    }
+  })();
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

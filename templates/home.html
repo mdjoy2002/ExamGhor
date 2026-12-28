@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+{% block title %}Exam Ghor{% endblock %}
+{% block extra_head %}
+<style>
+:root { --ink:#1f2a6b; --coral:#ff5d4d; --sun:#ffbe0b; --teal:#00a896; --paper:#fffaf0;
+  --site-deep:#1f2a6b; --site-green:#00806f; --site-soft:#fffaf0; --site-mark:#ffbe0b; }
+body { background:var(--paper) repeating-linear-gradient(transparent 0 31px,#dbe7ff 31px 32px); }
+.hm { color:var(--ink); max-width:1140px; width:100%; margin:auto; padding:16px 16px 50px; }
+.hm [hidden] { display:none !important; }
+.hm button,.hm input { font:700 16px "Kalpurush",sans-serif; color:var(--ink); }
+.box { background:#fff; border:2.5px solid var(--ink); border-radius:18px; box-shadow:5px 5px 0 var(--ink); }
+.btn { border:2.5px solid var(--ink); border-radius:12px; padding:8px 15px; background:var(--sun); box-shadow:3px 3px 0 var(--ink); cursor:pointer; }
+.btn:active { transform:translate(3px,3px); box-shadow:none; }
+.btn.active { background:var(--teal); color:#fff; }
+
+.doodles { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.doodles i { position:absolute; left:var(--x); top:105%; font:800 var(--s) sans-serif; color:var(--c); opacity:.3; animation:up var(--t) linear var(--d) infinite; }
+@keyframes up { to { transform:translateY(-125vh) rotate(360deg); } }
+
+.hero { position:relative; display:grid; grid-template-columns:1fr 170px; gap:12px; padding:20px 24px 46px; background:var(--ink); color:#fff; overflow:hidden; box-shadow:5px 5px 0 var(--coral); }
+.hero h1 { margin:0 0 4px; font-size:clamp(26px,4vw,40px); line-height:1.3; }
+.hero p { margin:0 0 12px; color:#cdd6ff; }
+.search { display:flex; gap:8px; max-width:470px; }
+.search input { flex:1; min-width:0; padding:9px 14px; border:2px dashed var(--ink); border-radius:12px; background:#fff; }
+.owl { width:100%; align-self:center; }
+.pupil { transition:transform .1s; }
+.wing { transition:transform .4s; }
+.shy .left { transform:translate(34px,-38px); }
+.shy .right { transform:translate(-34px,-38px); }
+.ground { position:absolute; left:0; right:0; bottom:9px; border-bottom:2px dashed #7f8ce0; }
+.runner { position:absolute; bottom:8px; width:30px; animation:run 11s linear infinite; }
+@keyframes run { from { left:-40px; } to { left:100%; } }
+.leg { transform-origin:15px 38px; animation:step .35s linear infinite alternate; }
+.leg.b { animation-direction:alternate-reverse; }
+@keyframes step { from { transform:rotate(35deg); } to { transform:rotate(-35deg); } }
+
+.bar { display:flex; flex-wrap:wrap; gap:10px; margin:20px 0 12px; }
+.bar input { flex:1 1 230px; padding:9px 16px; border:2.5px solid var(--ink); border-radius:12px; }
+.title { display:inline-block; margin:18px 0 6px; padding:2px 16px; background:var(--sun); transform:rotate(-1deg); font-size:23px; }
+.group h4 { margin:10px 0; font-size:17px; color:#51609f; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:18px; padding-right:5px; }
+.item { position:relative; --tab:var(--coral); transition:transform .2s; }
+.item:nth-child(3n+2) { --tab:var(--teal); }
+.item:nth-child(3n) { --tab:var(--sun); }
+.item:hover { transform:translateY(-4px) rotate(-1deg); }
+.card { display:block; height:100%; padding:16px; border-top-width:12px; border-top-color:var(--tab); color:inherit; text-decoration:none; }
+.card h3 { margin:0 40px 10px 0; font-size:19px; }
+.fav { position:absolute; top:18px; right:10px; border:0; background:none; font-size:26px !important; color:#c5cbe0 !important; cursor:pointer; }
+.fav[aria-pressed="true"] { color:#f59f00 !important; }
+.tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:18px; margin-top:30px; }
+.tools .box { padding:16px; text-align:center; }
+.big { display:block; font-size:30px; font-weight:800; margin:4px 0 10px; }
+.tools input { width:110px; padding:8px; border:2.5px solid var(--ink); border-radius:12px; }
+.confetti { position:fixed; top:-12px; width:10px; height:14px; z-index:200; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { transform:translateY(105vh) rotate(720deg); } }
+@media(max-width:600px) { .hero { grid-template-columns:1fr; } .owl { width:110px; margin:auto; order:-1; } .search { flex-direction:column; } }
+@media(prefers-reduced-motion:reduce) { .doodles,.runner,.confetti { display:none; } }
+.hero { grid-template-columns:minmax(0,1fr) minmax(0,230px); }
+.buddy { position:relative; z-index:1; text-align:center; }
+.say { position:relative; min-height:62px; margin-bottom:10px; padding:8px 12px; border-radius:16px; background:#fff; color:var(--ink); font-weight:700; }
+.say::after { content:""; position:absolute; left:50%; bottom:-8px; border:8px solid transparent; border-bottom:0; border-top-color:#fff; }
+.buddy .owl { width:150px; cursor:pointer; }
+.beak { transform-box:fill-box; transform-origin:top; }
+.talking .beak { animation:talk .22s ease-in-out infinite alternate; }
+@keyframes talk { to { transform:scaleY(1.5); } }
+.hm .voice { border:0; background:none; color:#fff; cursor:pointer; text-decoration:underline; }
+.rocket { position:absolute; top:6px; width:34px; animation:fly 14s linear infinite; pointer-events:none; }
+@keyframes fly { from { left:-50px; transform:translateY(20px) rotate(90deg); } 50% { transform:translateY(0) rotate(80deg); } to { left:105%; transform:translateY(20px) rotate(100deg); } }
+.pet { display:block; width:110px; margin:0 auto; }
+.book { animation:hop 2s ease-in-out infinite; }
+.book.happy { animation:spin .8s 2; }
+@keyframes hop { 50% { transform:translateY(-8px); } }
+@keyframes spin { to { transform:rotate(360deg); } }
+.open,.awake .closed,.awake .zzz { display:none; }
+.awake .open { display:inline; }
+.zzz { animation:hop 1.5s infinite; }
+.tail { transform-origin:92px 62px; animation:wag 1.2s ease-in-out infinite alternate; }
+@keyframes wag { to { transform:rotate(25deg); } }
+@media(max-width:760px) { .hero { grid-template-columns:minmax(0,1fr) minmax(0,180px); } }
+@media(max-width:600px) {
+  .hm { padding:12px 12px 36px; }
+  .hero { grid-template-columns:minmax(0,1fr); padding:18px 16px 42px; }
+  .buddy { order:-1; }
+  .buddy .owl { width:110px; }
+  .search { flex-direction:column; }
+  .search button { width:100%; }
+  .bar { gap:8px; }
+  .btn { padding:8px 11px; }
+  .title { max-width:100%; font-size:20px; overflow-wrap:anywhere; }
+}
+@media(prefers-reduced-motion:reduce) { .rocket { display:none; } .book,.zzz,.tail,.beak { animation:none !important; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="hm">
+  <div class="doodles" aria-hidden="true">
+    <i style="--x:4%;--s:40px;--c:#ff5d4d;--t:19s;--d:-3s">অ</i><i style="--x:17%;--s:30px;--c:#00a896;--t:25s;--d:-14s">π</i>
+    <i style="--x:34%;--s:44px;--c:#1f2a6b;--t:22s;--d:-8s">?</i><i style="--x:52%;--s:28px;--c:#f59f00;--t:18s;--d:-11s">√</i>
+    <i style="--x:69%;--s:38px;--c:#ff5d4d;--t:27s;--d:-5s">ক</i><i style="--x:83%;--s:34px;--c:#00a896;--t:21s;--d:-17s">✎</i>
+    <i style="--x:94%;--s:30px;--c:#1f2a6b;--t:24s;--d:-1s">∑</i>
+  </div>
+
+  <section class="hero box">
+    <div>
+      <h1>আজ কোন পরীক্ষা দেবে?</h1>
+      <p>{{ exam_count }}টি পরীক্ষা তোমার অপেক্ষায়। কোড লিখলে আমি চোখ ঢেকে রাখব!</p>
+      <form class="search" action="/join/" method="get">
+        <input id="code" name="code" maxlength="12" placeholder="Exam Code" aria-label="Exam Code" autocomplete="off" required>
+        <button class="btn">পরীক্ষা শুরু</button>
+      </form>
+    </div>
+    <div class="buddy">
+      <div class="say" id="say" aria-live="polite"></div>
+      <svg class="owl" id="owl" viewBox="0 0 200 190" role="img" aria-label="কার্টুন পেঁচা">
+      <path d="M50 55L45 15l40 25zM150 55l5-40-40 25z" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="108" rx="68" ry="76" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="140" rx="40" ry="36" fill="#fff0c9"/>
+      <circle cx="76" cy="88" r="25" fill="#fff"/><circle cx="124" cy="88" r="25" fill="#fff"/>
+      <g class="pupil"><circle cx="76" cy="88" r="11" fill="#1f2a6b"/><circle cx="124" cy="88" r="11" fill="#1f2a6b"/></g>
+      <path class="beak" d="M90 108h20l-10 16z" fill="#ffbe0b"/>
+      <ellipse class="wing left" cx="42" cy="128" rx="22" ry="40" fill="#e56a22"/>
+      <ellipse class="wing right" cx="158" cy="128" rx="22" ry="40" fill="#e56a22"/>
+    </svg>
+      <button type="button" class="voice" id="voice" hidden>🔇 আওয়াজ চালু করো</button>
+    </div>
+    <svg class="rocket" viewBox="0 0 40 60" aria-hidden="true">
+      <path d="M20 2q18 18 8 40H12Q2 20 20 2z" fill="#fff"/><circle cx="20" cy="22" r="6" fill="#00a896"/>
+      <path d="M12 30L3 48l11-6zM28 30l9 18-11-6z" fill="#ff5d4d"/><path d="M14 43l6 15 6-15z" fill="#ffbe0b"/>
+    </svg>
+    <span class="ground"></span>
+    <svg class="runner" viewBox="0 0 30 52" aria-hidden="true">
+      <path class="leg" d="M15 38v12h6" stroke="#fff" stroke-width="3" fill="none"/>
+      <path class="leg b" d="M15 38v12h6" stroke="#fff" stroke-width="3" fill="none"/>
+      <path d="M7 12l8-12 8 12z" fill="#fff0c9"/><path d="M7 12h16v27H7z" fill="#ffbe0b"/>
+      <circle cx="12" cy="20" r="2" fill="#1f2a6b"/><circle cx="19" cy="20" r="2" fill="#1f2a6b"/>
+      <path d="M11 26q4 5 9 0" stroke="#1f2a6b" stroke-width="2" fill="none"/>
+    </svg>
+  </section>
+
+  {% if class_list %}
+  <div class="bar">
+    <input type="search" id="find" placeholder="পরীক্ষা, বিষয় বা অধ্যায় খুঁজুন" aria-label="পরীক্ষা খুঁজুন">
+    <button type="button" class="btn" id="onlyFav">★ প্রিয়</button>
+    <button type="button" class="btn" id="lucky">🎲 যেকোনো একটা</button>
+  </div>
+  <nav class="bar" aria-label="শ্রেণি ফিল্টার">
+    <button type="button" class="btn tab active" data-class="all">সব শ্রেণি</button>
+    {% for class in class_list %}<button type="button" class="btn tab" data-class="{{ forloop.counter }}">{{ class.name }}</button>{% endfor %}
+  </nav>
+  {% for class in class_list %}
+  <section class="class-section group" data-class="{{ forloop.counter }}">
+    <h2 class="title">{{ class.name }}</h2>
+    {% for subject in class.subjects %}{% for chapter in subject.chapters %}
+    <div class="group">
+      <h4>{{ subject.name }} › {{ chapter.name }}</h4>
+      <div class="grid">
+        {% for exam in chapter.exams %}
+        <div class="item" data-key="{{ class.name }}|{{ subject.name }}|{{ chapter.name }}|{{ exam.title }}">
+          <a class="card box" href="/join/">
+            <h3>{{ exam.title }}</h3>
+            ⏱ {{ exam.duration }} মিনিট {% if exam.full_marks %}&nbsp; 🎯 পূর্ণমান {{ exam.full_marks }}{% endif %}
+          </a>
+          <button type="button" class="fav" aria-label="প্রিয় তালিকায় রাখুন">★</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}{% endfor %}
+  </section>
+  {% endfor %}
+  <p class="box" id="none" style="padding:18px" hidden>কোনো পরীক্ষা পাওয়া যায়নি।</p>
+  {% else %}
+  <p class="box" style="padding:18px;margin-top:20px">এখনো কোনো published পরীক্ষা যোগ করা হয়নি।</p>
+  {% endif %}
+
+  <div class="tools">
+    <div class="box">
+      <svg class="pet book" id="book" viewBox="0 0 120 80" aria-hidden="true">
+        <path d="M8 14q28-12 52 4 24-16 52-4v56q-28-10-52 4-24-14-52-4z" fill="#00a896" stroke="#1f2a6b" stroke-width="4"/>
+        <path d="M60 18v56" stroke="#1f2a6b" stroke-width="3"/>
+        <circle cx="36" cy="36" r="5" fill="#1f2a6b"/><circle cx="84" cy="36" r="5" fill="#1f2a6b"/>
+        <path d="M44 50q16 14 32 0" stroke="#1f2a6b" stroke-width="4" fill="none"/>
+      </svg>
+      <strong>⚡ ঝটপট অঙ্ক, টানা সঠিক: <span id="streak">0</span></strong>
+      <span class="big" id="sum"></span>
+      <form id="quiz"><input id="ans" type="number" aria-label="উত্তর" required> <button class="btn">দেখো</button></form>
+      <div id="result" aria-live="polite"></div>
+    </div>
+    <div class="box">
+      <svg class="pet" id="cat" viewBox="0 0 120 80" aria-hidden="true">
+        <path class="tail" d="M92 62q24 0 18-28" stroke="#ff8a3d" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <ellipse cx="66" cy="56" rx="34" ry="20" fill="#ff8a3d"/>
+        <path d="M14 34V10l16 12h10l14-12v24z" fill="#ff8a3d"/><circle cx="34" cy="42" r="22" fill="#ff8a3d"/>
+        <path class="closed" d="M21 40q5 5 10 0M39 40q5 5 10 0" stroke="#1f2a6b" stroke-width="3" fill="none"/>
+        <g class="open" fill="#1f2a6b"><circle cx="26" cy="40" r="4"/><circle cx="44" cy="40" r="4"/></g>
+        <path d="M31 50h8l-4 5z" fill="#1f2a6b"/>
+        <text class="zzz" x="66" y="22" font-size="18" fill="#1f2a6b">z z z</text>
+      </svg>
+      <strong>🍅 পড়ার টাইমার</strong>
+      <span class="big" id="time">25:00</span>
+      <button type="button" class="btn" id="run">শুরু / থামাও</button>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (s) { return document.querySelectorAll(s); };
+  var owl = $("owl"), code = $("code"), pupil = owl.querySelector(".pupil");
+
+  code.addEventListener("focus", function () { owl.classList.add("shy"); });
+  code.addEventListener("blur", function () { owl.classList.remove("shy"); });
+  code.addEventListener("input", function () { code.value = code.value.toUpperCase(); });
+  document.addEventListener("pointermove", function (e) {
+    var r = owl.getBoundingClientRect();
+    var x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+    var d = Math.hypot(x, y) || 1;
+    pupil.style.transform = "translate(" + (x / d * 9) + "px," + (y / d * 9) + "px)";
+  });
+
+  function party() {
+    for (var i = 0; i < 30; i++) {
+      var p = document.createElement("i");
+      p.className = "confetti";
+      p.style.left = Math.random() * 98 + "vw";
+      p.style.background = ["#ff5d4d", "#ffbe0b", "#00a896", "#1f2a6b"][i % 4];
+      p.style.animationDelay = Math.random() * 0.4 + "s";
+      p.onanimationend = function () { this.remove(); };
+      document.body.appendChild(p);
+    }
+  }
+
+  var a, b, streak = 0;
+  function ask() {
+    a = 2 + Math.floor(Math.random() * 11); b = 2 + Math.floor(Math.random() * 11);
+    $("sum").textContent = a + " × " + b + " = ?";
+    $("ans").value = "";
+  }
+  $("quiz").onsubmit = function (e) {
+    e.preventDefault();
+    var ok = Number($("ans").value) === a * b;
+    streak = ok ? streak + 1 : 0;
+    $("streak").textContent = streak;
+    $("result").textContent = ok ? "সাবাশ! সঠিক হয়েছে।" : "সঠিক উত্তর ছিল " + a * b;
+    if (ok && streak % 3 === 0) party();
+    ask();
+  };
+  ask();
+
+  var left = 1500, id = null, end;
+  $("run").onclick = function () {
+    if (id) { clearInterval(id); id = null; return; }
+    if (!left) left = 1500;
+    end = Date.now() + left * 1000;
+    id = setInterval(function () {
+      left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      $("time").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+      if (!left) { clearInterval(id); id = null; party(); }
+    }, 500);
+  };
+
+  if (!$("find")) return;
+  var favs = [], selected = "all", only = false;
+  try { favs = JSON.parse(localStorage.getItem("examFavs")) || []; } catch (e) {}
+  function apply() {
+    var q = $("find").value.trim().toLowerCase(), shown = 0;
+    all(".item").forEach(function (item) {
+      var on = favs.indexOf(item.dataset.key) > -1;
+      var cls = item.closest(".class-section").dataset.class;
+      item.querySelector(".fav").setAttribute("aria-pressed", on);
+      item.hidden = !((selected === "all" || selected === cls) && item.dataset.key.toLowerCase().indexOf(q) > -1 && (!only || on));
+      if (!item.hidden) shown++;
+    });
+    all(".group").forEach(function (g) { g.hidden = !g.querySelector(".item:not([hidden])"); });
+    $("none").hidden = shown > 0;
+  }
+  all(".fav").forEach(function (btn) {
+    btn.onclick = function () {
+      var key = btn.parentNode.dataset.key, i = favs.indexOf(key);
+      if (i > -1) favs.splice(i, 1); else favs.push(key);
+      try { localStorage.setItem("examFavs", JSON.stringify(favs)); } catch (e) {}
+      apply();
+    };
+  });
+  all(".tab").forEach(function (tab) {
+    tab.onclick = function () {
+      all(".tab").forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      selected = tab.dataset.class;
+      apply();
+    };
+  });
+  $("find").oninput = apply;
+  $("onlyFav").onclick = function () { only = this.classList.toggle("active"); apply(); };
+  $("lucky").onclick = function () {
+    var list = all(".item:not([hidden])");
+    if (!list.length) return;
+    var pick = list[Math.floor(Math.random() * list.length)];
+    pick.scrollIntoView({ block: "center", behavior: "smooth" });
+    pick.animate([{ transform: "scale(1)" }, { transform: "scale(1.1) rotate(2deg)" }, { transform: "scale(1)" }], { duration: 600, iterations: 3 });
+  };
+  apply();
+})();
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var say = $("say"), owl = $("owl"), voiceBtn = $("voice");
+  var typer, idle, voice = null, sound = false, n = 0;
+  var msgs = [
+    "হ্যালো! আমি পড়ুয়া পেঁচা। আমাকে ছুঁলে আরও কথা বলব।",
+    "আজ অন্তত একটা পরীক্ষা দাও, পারবে তুমি!",
+    "প্রশ্ন পুরোটা পড়ে তারপর উত্তর দাও।",
+    "ভুল হলে মন খারাপ কোরো না, ওখান থেকেই শেখা হয়।",
+    "একটানা পড়ার পর একটু পানি খেয়ে নাও।",
+    "পছন্দের পরীক্ষায় ★ চাপলে পরে সহজে পাবে।"
+  ];
+
+  function speak(text) {
+    clearInterval(typer);
+    clearTimeout(idle);
+    var chars = Array.from(text), i = 0;
+    say.textContent = "";
+    owl.classList.add("talking");
+    typer = setInterval(function () {
+      say.textContent += chars[i++];
+      if (i >= chars.length) { clearInterval(typer); owl.classList.remove("talking"); }
+    }, 45);
+    if (sound) {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.voice = voice; u.lang = voice.lang;
+      speechSynthesis.speak(u);
+    }
+    idle = setTimeout(function () { var was = sound; sound = false; next(); sound = was; }, 12000);
+  }
+  function next() { speak(msgs[n++ % msgs.length]); }
+  owl.addEventListener("click", next);
+
+  // The sound button appears only if this device has a Bangla voice
+  function findVoice() {
+    voice = speechSynthesis.getVoices().filter(function (v) { return v.lang.indexOf("bn") === 0; })[0] || null;
+    voiceBtn.hidden = !voice;
+  }
+  if ("speechSynthesis" in window) {
+    findVoice();
+    speechSynthesis.addEventListener("voiceschanged", findVoice);
+    voiceBtn.addEventListener("click", function () {
+      sound = !sound;
+      voiceBtn.textContent = sound ? "🔊 আওয়াজ বন্ধ করো" : "🔇 আওয়াজ চালু করো";
+      if (sound) next(); else speechSynthesis.cancel();
+    });
+  }
+
+  $("code").addEventListener("focus", function () { speak("কোড লেখো, আমি দেখছি না!"); });
+  if ($("find")) $("find").addEventListener("focus", function () { speak("কী খুঁজছ? বিষয় বা অধ্যায়ের নাম লেখো।"); });
+  document.addEventListener("click", function (e) {
+    var fav = e.target.closest(".fav");
+    if (fav) speak(fav.getAttribute("aria-pressed") === "true" ? "প্রিয় তালিকায় রাখলাম!" : "প্রিয় তালিকা থেকে সরালাম।");
+    if (e.target.closest("#lucky")) speak("এই পরীক্ষাটা দিয়ে দেখো!");
+  });
+
+  $("quiz").addEventListener("submit", function () {
+    var ok = Number($("streak").textContent) > 0, book = $("book");
+    speak(ok ? "দারুণ! একদম সঠিক।" : "সমস্যা নেই, আবার চেষ্টা করো।");
+    book.classList.remove("happy");
+    if (ok) { void book.getBoundingClientRect(); book.classList.add("happy"); }
+  });
+
+  var cat = $("cat");
+  $("run").addEventListener("click", function () {
+    var on = cat.classList.toggle("awake");
+    speak(on ? "বিড়ালটা জেগে গেছে, পড়া শুরু!" : "টাইমার থামল, বিড়াল আবার ঘুমাবে।");
+  });
+  new MutationObserver(function () {
+    if ($("time").textContent === "00:00") { cat.classList.remove("awake"); speak("সময় শেষ! এবার ৫ মিনিট বিরতি।"); }
+  }).observe($("time"), { childList: true });
+
+  next();
+})();
+</script>
+{% endblock %}

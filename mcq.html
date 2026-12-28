@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MCQ সেট মেকার</title>
+<meta name="claude:search" content="A tool to paste Bengali multiple-choice questions and generate shuffled question sets (ক, খ, গ, ঘ) with automatic renumbering. Has an exam header, centered instructions, page footer, page border, watermark, selectable columns, Nikosh or Kalpurush fonts with Times New Roman for English, and a separate answer key for each set. Prints on A4 for double-sided use. Similar to an exam paper generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
+<style id="pgs"></style>
+<style>
+:root{--bg:#f4f4f1;--fg:#222;--card:#fff;--bd:#c9c9c4;--ac:#1a6b4a;--acf:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c1b;--fg:#e8e8e4;--card:#262826;--bd:#454845;--ac:#5fc79a;--acf:#10261c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1c1b;--fg:#e8e8e4;--card:#262826;--bd:#454845;--ac:#5fc79a;--acf:#10261c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Bengali","Nirmala UI",sans-serif;line-height:1.5}
+.ctl{max-width:900px;margin:0 auto;padding:14px}
+.ctl h1{font-size:1.2rem;margin:.2rem 0 .6rem}
+.ctl h2{font-size:.95rem;margin:14px 0 4px}
+textarea,input[type=text],select{width:100%;font:inherit;font-size:.9rem;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px}
+textarea{height:120px;resize:vertical;font-size:.85rem}
+textarea.k{height:60px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.ck{display:flex;gap:6px;align-items:center;font-size:.9rem}
+.sets{display:flex;gap:8px;margin-top:12px}
+.sets button{flex:1;font:inherit;font-size:1.2rem;font-weight:700;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+.sets button.on{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.note{font-size:.82rem;opacity:.85;margin:6px 0}
+.wrap{padding:0 14px 30px;overflow-x:auto}
+.paper{position:relative;background:#fff;color:#000;width:210mm;max-width:100%;margin:0 auto;padding:10mm;box-shadow:0 1px 8px rgba(0,0,0,.25)}
+.wm{position:absolute;left:50%;top:420px;transform:translate(-50%,-50%) rotate(-30deg);white-space:nowrap;font-weight:700;color:#000;pointer-events:none;user-select:none;z-index:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pb{display:none;position:absolute;inset:5mm;pointer-events:none;z-index:2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hasb .pb{display:block}
+.pb[data-b="s"]{border:1.5px solid #000}
+.pb[data-b="d"]{border:4px double #000}
+.pb[data-b="t"]{border:3px solid #000;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px #000}
+.pb[data-b="r"]{border:6px ridge #444}
+.pb[data-b="o"]{border:1.5px solid #000;border-radius:9px}
+.sheet{position:relative;z-index:1;font-size:var(--fs,10pt);line-height:1.4;column-count:var(--cc,3);column-gap:6mm;column-rule:1px solid #888;text-align:left;overflow-wrap:anywhere}
+.hasb .sheet{padding:4mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.sheet.keymode{column-count:1;column-rule:none}
+.hd{column-span:all;border-bottom:1.5px solid #000;padding-bottom:4px;margin-bottom:8px;text-align:center}
+.h1{font-size:1.55em;font-weight:700;line-height:1.25}
+.h2{font-size:1.15em;font-weight:700}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin-top:3px;font-size:.95em}
+.ex{text-align:center;font-size:.95em;margin-top:4px;font-weight:700}
+.stu{display:flex;gap:14px;margin-top:6px;text-align:left}
+.stu span{flex:1;border-bottom:1px solid #000;white-space:nowrap;overflow:hidden}
+.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 7px}
+.brk .q{break-inside:auto;page-break-inside:auto;orphans:2;widows:2}
+.st{break-inside:avoid;break-after:avoid;border:1px solid #555;padding:3px 5px;margin:0 0 5px;border-radius:3px;background:#f1f1f1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.r{display:flex}
+.n{flex:none;width:2em}
+.s,.c,.opts{margin-left:2em}
+.s .n,.o .n{width:1.7em}
+.o{display:flex}
+.two .opts{display:grid;grid-template-columns:1fr 1fr;column-gap:4px}
+.ak{break-inside:avoid;margin:0 0 14px}
+.akt{font-weight:700;text-align:center;border:1px solid #000;padding:2px;margin-bottom:6px}
+.agrid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px 10px}
+.ft{display:none;position:relative;z-index:1;margin-top:10px;padding-top:3px;border-top:1px solid #777;font-size:9pt;break-inside:avoid;page-break-inside:avoid}
+.hasf .ft{display:block}
+@media screen and (max-width:700px){.sheet{column-count:1}}
+@media print{
+:root{padding:0}
+body{background:#fff}
+.ctl{display:none}
+.wrap{padding:0;overflow:visible}
+.paper{width:auto;max-width:none;padding:0;box-shadow:none;margin:0}
+.wm{position:fixed;top:50%}
+.pb{position:fixed;inset:0}
+}
+</style>
+</head>
+<body>
+<div class="ctl">
+<h1>MCQ সেট মেকার (A4)</h1>
+<h2>প্রশ্ন</h2>
+<textarea id="src" placeholder="এখানে প্রশ্নগুলো পেস্ট করুন। ফরম্যাট: ১. প্রশ্ন ... নতুন লাইনে ক. খ. গ. ঘ. অপশন। উদ্দীপক থাকলে প্রশ্নের আগের লাইনে দিন। নম্বর এলোমেলো থাকলেও নিজে ঠিক হয়ে যাবে।"></textarea>
+<h2>উত্তরমালা (এখানকার প্রশ্নের নম্বর অনুযায়ী দিন)</h2>
+<textarea id="key" class="k" placeholder="১-ঘ, ২-গ, ৩-গ, ৪-ঘ ... অথবা শুধু ক্রমে: ঘ গ গ ঘ ..."></textarea>
+<h2>হেডার তথ্য (ফাঁকা ঘর ছাপা হবে না)</h2>
+<div class="g">
+<input type="text" id="inst" placeholder="প্রতিষ্ঠানের নাম" aria-label="প্রতিষ্ঠানের নাম">
+<input type="text" id="exam" placeholder="পরীক্ষার নাম" value="এমসিকিউ পরীক্ষা" aria-label="পরীক্ষার নাম">
+<input type="text" id="cls" placeholder="শ্রেণি" aria-label="শ্রেণি">
+<input type="text" id="sub" placeholder="বিষয়" aria-label="বিষয়">
+<input type="text" id="time" placeholder="সময়" aria-label="সময়">
+<input type="text" id="marks" placeholder="পূর্ণমান" aria-label="পূর্ণমান">
+<input type="text" id="date" placeholder="তারিখ" aria-label="তারিখ">
+<input type="text" id="extra" placeholder="প্রশ্নের নির্দেশনা (মাঝখানে আসবে)" aria-label="প্রশ্নের নির্দেশনা">
+</div>
+<label class="ck" style="margin-top:8px"><input type="checkbox" id="stu"> নাম / রোল / শাখা লেখার লাইন দেখান</label>
+<h2>পেজ সাজসজ্জা</h2>
+<div class="g">
+<select id="cols" aria-label="কলাম সংখ্যা"><option value="1">কলাম: ১টি</option><option value="2">কলাম: ২টি</option><option value="3" selected>কলাম: ৩টি</option><option value="4">কলাম: ৪টি</option></select>
+<select id="bd" aria-label="পেজ বর্ডার"><option value="n">বর্ডার: নেই</option><option value="s">বর্ডার: একক রেখা</option><option value="d">বর্ডার: ডাবল রেখা</option><option value="t">বর্ডার: মোটা-চিকন</option><option value="r">বর্ডার: খাঁজকাটা</option><option value="o">বর্ডার: গোল কোণা</option></select>
+<input type="text" id="ft" placeholder="পেজের নিচের লেখা (ফুটার)" aria-label="ফুটার">
+<select id="ftal" aria-label="ফুটারের অবস্থান"><option value="left">ফুটার: বাম কোণ</option><option value="center">ফুটার: মাঝখানে</option><option value="right">ফুটার: ডান কোণ</option></select>
+<input type="text" id="wm" placeholder="ওয়াটারমার্ক লেখা (ফাঁকা = নেই)" aria-label="ওয়াটারমার্ক">
+<select id="wmop" aria-label="ওয়াটারমার্ক গাঢ়ত্ব"><option value="0.06">ওয়াটারমার্ক: হালকা</option><option value="0.1" selected>ওয়াটারমার্ক: মাঝারি</option><option value="0.18">ওয়াটারমার্ক: গাঢ়</option></select>
+<select id="wmsz" aria-label="ওয়াটারমার্ক সাইজ"><option value="50">ওয়াটারমার্ক সাইজ: ছোট</option><option value="80" selected>ওয়াটারমার্ক সাইজ: মাঝারি</option><option value="115">ওয়াটারমার্ক সাইজ: বড়</option></select>
+<select id="bnf" aria-label="বাংলা ফন্ট"><option value="Nikosh">বাংলা ফন্ট: Nikosh</option><option value="Kalpurush">বাংলা ফন্ট: Kalpurush</option></select>
+<select id="fs" aria-label="লেখার সাইজ"><option value="9pt">লেখা: ছোট</option><option value="10pt" selected>লেখা: মাঝারি</option><option value="11pt">লেখা: বড়</option></select>
+</div>
+<div class="g" style="margin-top:8px">
+<label class="ck"><input type="checkbox" id="two"> অপশন ২×২ করে সাজান</label>
+<label class="ck"><input type="checkbox" id="brk"> কলামের নিচের ফাঁকা কমান (প্রশ্ন কলামে ভাঙতে পারে)</label>
+</div>
+<h2>সেট ও প্রিন্ট ধরন</h2>
+<select id="mode" aria-label="প্রিন্ট ধরন"><option value="q">প্রশ্নপত্র</option><option value="k1">উত্তরমালা: শুধু বর্তমান সেট</option><option value="ka">উত্তরমালা: সব সেট একসাথে</option></select>
+<div class="sets" id="sets"></div>
+<p class="note" id="info"></p>
+<p class="note">ফন্ট: Nikosh ও Kalpurush আপনার কম্পিউটারে ইনস্টল থাকলে তবেই কাজ করবে, না থাকলে অন্য বাংলা ফন্ট দেখাবে। ইংরেজি লেখা Times New Roman-এ হবে।</p>
+<p class="note">ফুটার প্রিন্টে লেখার পরে, শেষ পেজে ছাপা হবে।</p>
+<p class="note">প্রিন্ট: এই পেজের Export → PDF ব্যবহার করুন (ফাইল ডাউনলোড করে খুললে Ctrl+P)। প্রিন্ট ডায়ালগে A4, Scale 100% আর Two-sided (Flip on long edge) দিন। ক সেট হলো মূল ক্রম; খ, গ, ঘ সেটে প্রশ্ন একই থাকে, শুধু ক্রম ও নম্বর বদলায়, আর উত্তরমালাও সেই ক্রম অনুযায়ী নিজে সাজে।</p>
+</div>
+<div class="wrap"><div class="paper" id="paper"><div class="wm" id="wmk"></div><div class="pb" id="pb"></div><div class="sheet" id="sheet"></div><div class="ft" id="ftx"></div></div></div>
+<script>
+var BN="০১২৩৪৫৬৭৮৯",SEEDS={"ক":0,"খ":101,"গ":202,"ঘ":303},cur="ক";
+var TXT=["src","key","inst","exam","cls","sub","time","marks","date","extra","cols","bd","ft","ftal","wm","wmop","wmsz","bnf","fs","mode"],CHK=["stu","two","brk"];
+var $=function(i){return document.getElementById(i)};
+function toBn(n){return String(n).replace(/\d/g,function(d){return BN[d]})}
+function fromBn(s){return parseInt(String(s).replace(/[০-৯]/g,function(d){return BN.indexOf(d)}),10)}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function parse(t){
+ var L=t.split(/\r?\n/).map(function(s){return s.replace(/\t/g,"  ").trim()}).filter(Boolean);
+ var qs=[],q=null,stim=null,pend=null;
+ L.forEach(function(l){
+  var m=l.match(/^([০-৯0-9]+)\s*[.।]\s*(.*)$/);
+  if(m){q={n:m[1],text:[m[2]],opts:[],pre:pend};pend=null;stim=null;qs.push(q);return}
+  if(/^[ক-ঘ]\s*[.।]/.test(l)){if(q)l.split(/\s+(?=[খগঘ]\s*[.।])/).forEach(function(o){q.opts.push(o.trim())});return}
+  if(stim){stim.body.push(l);return}
+  if(!q||q.opts.length){stim=pend={head:l,body:[]};return}
+  q.text.push(l);
+ });
+ var units=[],i=0;
+ while(i<qs.length){
+  var a=qs[i];
+  if(a.pre){
+   var nums=(a.pre.head.match(/[০-৯0-9]+/g)||[]).map(fromBn);
+   var isR=/থেকে|[–—-]/.test(a.pre.head);
+   var c=nums.length?(isR?Math.max.apply(null,nums)-Math.min.apply(null,nums)+1:nums.length):1;
+   c=Math.max(1,Math.min(c,qs.length-i));
+   units.push({stim:a.pre,qs:qs.slice(i,i+c)});i+=c;
+  }else{units.push({qs:[a]});i++}
+ }
+ return{units:units,total:qs.length};
+}
+function arranged(units,key){
+ var u=units.slice();
+ if(SEEDS[key]){var r=rng(SEEDS[key]);for(var i=u.length-1;i>0;i--){var j=Math.floor(r()*(i+1));var t=u[i];u[i]=u[j];u[j]=t}}
+ return u;
+}
+function keyMap(){
+ var t=$("key").value,map={},m,c=0,re=/([০-৯0-9]+)\s*[.\-–—:)=]*\s*([কখগঘ])/g;
+ while((m=re.exec(t))){map[fromBn(m[1])]=m[2];c++}
+ if(!c){(t.match(/[কখগঘ]/g)||[]).forEach(function(l,i){map[i+1]=l})}
+ return map;
+}
+function romanLines(text){
+ return text.replace(/\s+(?=(?:viii|vii|vi|iv|ix|v|iii|ii|i|x)\s*[.)])/gi,"\n").split(/\r?\n/).map(function(line){return line.trim()}).filter(Boolean);
+}
+function row(cls,n,t){return'<div class="r '+cls+'"><span class="n">'+esc(n)+'</span><span>'+esc(t)+"</span></div>"}
+function header(lbl,isKey){
+ var v=function(i){return $(i).value.trim()},h='<div class="hd">';
+ if(v("inst"))h+='<div class="h1">'+esc(v("inst"))+"</div>";
+ var title=isKey?((v("exam")?v("exam")+" – ":"")+"উত্তরমালা"):v("exam");
+ if(title)h+='<div class="h2">'+esc(title)+"</div>";
+ var items=[["শ্রেণি",v("cls")],["বিষয়",v("sub")],["সময়",v("time")],["পূর্ণমান",v("marks")],["তারিখ",v("date")]].filter(function(x){return x[1]});
+ if(lbl)items.push(["সেট",lbl]);
+ if(items.length)h+='<div class="meta">'+items.map(function(x){return"<span>"+x[0]+": <b>"+esc(x[1])+"</b></span>"}).join("")+"</div>";
+ if(!isKey){
+  if(v("extra"))h+='<div class="ex">'+esc(v("extra"))+"</div>";
+  if($("stu").checked)h+='<div class="stu"><span>নাম:</span><span>রোল:</span><span>শাখা:</span></div>';
+ }
+ return h+"</div>";
+}
+function ansBlock(key,p,map){
+ var k=0,cells="";
+ arranged(p.units,key).forEach(function(x){x.qs.forEach(function(q){k++;cells+='<div>'+toBn(k)+'. <b>'+(map[fromBn(q.n)]||"—")+"</b></div>"})});
+ return'<div class="ak"><div class="akt">সেট '+key+" – উত্তরমালা</div><div class=\"agrid\">"+cells+"</div></div>";
+}
+function pageCss(){
+ $("pgs").textContent="@page{size:A4;margin:10mm}";
+}
+function build(){
+ var p=parse($("src").value),mode=$("mode").value,map=keyMap(),h="",sh=$("sheet");
+ if(mode==="q"){
+  var k=0;h=header(cur,false);
+  arranged(p.units,cur).forEach(function(x){
+   var nn=x.qs.map(function(){return++k});
+   if(x.stim){
+    var m=(x.stim.head.match(/[০-৯0-9]+/g)||[]).length,j=0;
+    var head=x.stim.head.replace(/[০-৯0-9]+/g,function(){var d=j++;return toBn(nn[m===nn.length?d:(d?nn.length-1:0)])});
+    h+='<div class="st"><b>'+esc(head)+"</b>"+x.stim.body.map(function(b){return"<div>"+esc(b)+"</div>"}).join("")+"</div>";
+   }
+   x.qs.forEach(function(q,idx){
+    var lines=q.text.reduce(function(all,line){return all.concat(romanLines(line))},[]);
+    var s='<div class="q">'+row("",toBn(nn[idx])+".",lines[0]||"");
+    lines.slice(1).forEach(function(l){
+     var m2=l.match(/^((?:viii|vii|vi|iv|ix|v|iii|ii|i|x)\s*[.)])\s*(.*)$/i);
+     s+=m2?row("s",m2[1].replace(/\s/g,""),m2[2]):'<div class="c">'+esc(l)+"</div>";
+    });
+    s+='<div class="opts">'+q.opts.map(function(o){var m3=o.match(/^([ক-ঘ])\s*[.।]\s*(.*)$/);return m3?row("o",m3[1]+".",m3[2]):'<div class="o">'+esc(o)+"</div>"}).join("")+"</div></div>";
+    h+=s;
+   });
+  });
+ }else if(mode==="k1"){h=header(cur,true)+ansBlock(cur,p,map)}
+ else{h=header(null,true)+Object.keys(SEEDS).map(function(s){return ansBlock(s,p,map)}).join("")}
+ var bd=$("bd").value,ft=$("ft").value.trim(),fam='"Times New Roman",Times,"'+$("bnf").value+'","Noto Sans Bengali",serif';
+ sh.className="sheet"+($("two").checked?" two":"")+($("brk").checked?" brk":"")+(mode==="q"?"":" keymode");
+ sh.style.setProperty("--fs",$("fs").value);
+ sh.style.setProperty("--cc",$("cols").value);
+ sh.innerHTML=h;
+ var pa=$("paper");
+ pa.className="paper"+(bd!=="n"?" hasb":"")+(ft?" hasf":"");
+ pa.style.fontFamily=fam;
+ $("pb").setAttribute("data-b",bd);
+ var fx=$("ftx");fx.textContent=ft;fx.style.textAlign=$("ftal").value;
+ var w=$("wmk");w.textContent=$("wm").value;w.style.opacity=$("wmop").value;w.style.fontSize=$("wmsz").value+"px";
+ pageCss();
+ var info=p.total?("মোট প্রশ্ন: "+toBn(p.total)+" | বর্তমান সেট: "+cur):"প্রশ্ন পেস্ট করুন।";
+ if($("key").value.trim()){var got=0;p.units.forEach(function(x){x.qs.forEach(function(q){if(map[fromBn(q.n)])got++})});info+=" | উত্তর পাওয়া গেছে: "+toBn(got)+"/"+toBn(p.total)}
+ $("info").textContent=info;
+ try{var o={};TXT.forEach(function(i){o[i]=$(i).value});CHK.forEach(function(i){o[i]=$(i).checked});localStorage.setItem("mcq-v3",JSON.stringify(o))}catch(e){}
+}
+Object.keys(SEEDS).forEach(function(k){
+ var b=document.createElement("button");b.textContent=k;b.onclick=function(){cur=k;mark();build()};b.dataset.k=k;$("sets").appendChild(b);
+});
+function mark(){Array.prototype.forEach.call($("sets").children,function(b){b.className=b.dataset.k===cur?"on":""})}
+TXT.concat(CHK).forEach(function(i){$(i).addEventListener("input",build);$(i).addEventListener("change",build)});
+try{
+ var sv=JSON.parse(localStorage.getItem("mcq-v3")||localStorage.getItem("mcq-v2")||"null");
+ if(sv){TXT.forEach(function(i){if(sv[i]!=null)$(i).value=sv[i]});CHK.forEach(function(i){if(sv[i]!=null)$(i).checked=sv[i]})}
+ else{var old=localStorage.getItem("mcq-src");if(old)$("src").value=old}
+}catch(e){}
+mark();build();
+</script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+{% block title %}{{ exam.title }}{% endblock %}
+{% block extra_head %}
+<style>
+  :root { --ink:#1f2a6b; --text:#222636; --muted:#646a80; --line:#dddfe8; --ok:#14734f; --bad:#b3362d; --sun:#ffbe0b;
+    --site-deep:#1f2a6b; --site-green:#00806f; --site-soft:#f7f6f2; --site-mark:#ffbe0b; }
+  body { background:#f7f6f2; color:var(--text); }
+  .ex button, .ex input { font-family:inherit; }
+  .ex :focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
+  .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:14px; padding:10px max(14px,4vw); background:#fff; border-bottom:1px solid var(--line); }
+  .topbar > div:first-child { min-width:0; }
+  .topbar h1 { margin:0; font-size:19px; color:var(--ink); overflow-wrap:anywhere; }
+  .topbar small { color:var(--muted); font-size:14px; }
+  .timer { flex:none; min-width:100px; padding:6px 14px; border:2px solid var(--ink); border-radius:8px; text-align:center; color:var(--ink); font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .timer.warn { border-color:#b77900; background:#fff4d1; color:#6b4700; }
+  .timer.danger { border-color:var(--bad); background:var(--bad); color:#fff; }
+  .progress { position:absolute; left:0; bottom:-1px; height:3px; width:0; background:var(--ok); transition:width .3s; }
+
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:20px; align-items:start; max-width:1100px; margin:20px auto 50px; padding:0 14px; }
+  .panel { min-width:0; background:#fff; border:1px solid var(--line); border-radius:10px; padding:clamp(12px,3vw,20px); }
+  .info { display:flex; flex-wrap:wrap; gap:6px 24px; border-top:5px solid var(--ink); }
+  .info strong { flex-basis:100%; color:var(--ink); }
+  .fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+  .fields label { display:grid; gap:6px; font-weight:700; }
+  .fields .field-help { color:var(--muted); font-size:13px; font-weight:400; line-height:1.45; }
+  .fields input { width:100%; padding:11px; border:1px solid #b9bdd0; border-radius:8px; font-size:16px; }
+  .alert { margin-top:14px; padding:12px; border-left:4px solid var(--bad); background:#fdf0ee; color:#8a2e22; }
+
+  .qwrap { margin-top:14px; scroll-margin-top:90px; }
+  .stimulus { margin-bottom:14px; padding:12px 14px; background:#f4f5f9; line-height:1.7; }
+  .picture { display:block; max-width:100%; max-height:360px; margin:0 auto 14px; }
+  .qwrap fieldset { margin:0; padding:0; border:0; min-width:0; }
+  .qwrap legend { float:left; width:100%; margin-bottom:12px; padding:0; font-weight:700; line-height:1.7; white-space:pre-line; }
+  .options { clear:both; display:grid; gap:8px; }
+  .option { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  .option:hover { border-color:var(--ink); }
+  .option input { position:absolute; opacity:0; }
+  .dot { flex:0 0 30px; height:30px; border:2px solid #9a9fb3; border-radius:50%; text-align:center; line-height:26px; font-weight:700; }
+  .option input:checked + .dot { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .option input:focus-visible + .dot { outline:3px solid var(--sun); }
+  .option input:checked ~ .label { font-weight:700; }
+  .mark { margin-top:12px; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--muted); cursor:pointer; }
+  .mark[aria-pressed="true"] { background:#fff4d1; border-color:#b77900; color:#6b4700; }
+
+  .side { position:sticky; top:86px; max-height:calc(100vh - 100px); overflow:auto; }
+  .side h2 { margin:0 0 4px; font-size:18px; color:var(--ink); }
+  .side p { margin:0 0 12px; color:var(--muted); }
+  .palette { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:7px; }
+  .palette button { height:38px; border:1px solid #b9bdd0; border-radius:6px; background:#fff; color:var(--text); cursor:pointer; }
+  .palette button.done { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .palette button.flag { border:3px solid var(--sun); }
+  .legend { margin-top:12px; font-size:13px; color:var(--muted); }
+  .submit { width:100%; margin-top:18px; padding:13px; border:0; border-radius:8px; background:var(--ok); color:#fff; font-size:18px; font-weight:700; cursor:pointer; }
+  .submit:disabled { opacity:.6; cursor:wait; }
+
+  @media(max-width:800px) {
+    .layout { grid-template-columns:minmax(0,1fr); }
+    .side { position:static; order:-1; max-height:none; }
+    .palette { max-height:136px; overflow:auto; }
+    .fields { grid-template-columns:1fr; }
+    .topbar h1 { font-size:16px; }
+  }
+  @media(max-width:420px) {
+    .topbar { align-items:flex-start; gap:8px; padding:8px 12px; }
+    .topbar h1 { font-size:15px; }
+    .topbar small { font-size:12px; }
+    .timer { min-width:76px; padding:5px 8px; font-size:19px; }
+    .layout { padding:0 10px; }
+    .admit-head { padding:14px 12px; }
+    .facts div { padding:9px 6px; font-size:12px; }
+    .facts b { font-size:17px; }
+  }
+  .ex [hidden] { display:none !important; }
+  .admit { overflow:hidden; background:#fff; border:2px solid var(--ink); border-radius:12px; }
+  .admit-head { padding:16px 20px; background:var(--ink); color:#fff; text-align:center; border-bottom:4px solid var(--sun); }
+  .admit-head h2 { margin:0; font-size:clamp(20px,5vw,26px); text-transform:capitalize; overflow-wrap:anywhere; }
+  .admit-head span { color:#d5daf5; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:1px; background:var(--line); }
+  .facts div { padding:12px; background:#fff; text-align:center; color:var(--muted); font-size:14px; }
+  .facts b { display:block; color:var(--ink); font-size:20px; overflow-wrap:anywhere; }
+  .rule { margin:0; padding:12px 20px; border-top:1px dashed var(--ink); }
+  .who { margin-top:14px; }
+  .who h3 { margin:0 0 12px; color:var(--ink); }
+  .who .fields { margin:0; }
+  .fields label span b { color:var(--bad); }
+  .fields input { padding:14px; border:0; border-bottom:3px solid #b9bdd0; border-radius:8px 8px 0 0; background:#f4f5fb; font-size:19px; font-weight:700; color:var(--ink); }
+  .fields input:focus { border-bottom-color:var(--ink); background:#fff; }
+  .fields label.good input { border-bottom-color:var(--ok); background:#eef8f3; }
+  .fields label.wrong input { border-bottom-color:var(--bad); background:#fdf0ee; }
+  .fields small { min-height:20px; color:var(--bad); font-weight:400; }
+  .fields input[readonly] { cursor:default; }
+  .plain { padding:6px 14px; border:1px solid var(--ink); border-radius:6px; background:#fff; color:var(--ink); cursor:pointer; }
+  .tools { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:14px; color:var(--muted); }
+  .row { display:flex; gap:6px; }
+  .row .option { flex:1; }
+  .strike { width:40px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--muted); cursor:pointer; }
+  .option.cut { opacity:.45; }
+  .option.cut .label { text-decoration:line-through; }
+  .one .qwrap:not(.current) { display:none; }
+  .steps { display:flex; justify-content:space-between; margin-top:12px; }
+  dialog { width:min(420px,92vw); padding:24px; border:2px solid var(--ink); border-radius:12px; color:var(--text); text-align:center; }
+  dialog::backdrop { background:rgba(20,27,70,.6); }
+  dialog .facts { margin:14px 0; border:1px solid var(--line); }
+  dialog .submit { margin:8px 0 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ex">
+  <header class="topbar">
+    <div>
+      <h1>{{ exam.title }}</h1>
+      <small id="answered" aria-live="polite"></small>
+    </div>
+    <div class="timer" id="timer" role="timer" data-minutes="{{ exam.duration }}" data-code="{{ exam.code }}">{{ exam.duration }}:00</div>
+    <span class="progress" id="progress"></span>
+  </header>
+
+  <main class="layout">
+    <div>
+      <section class="admit">
+        <div class="admit-head">
+          {% if exam.institution %}<h2>{{ exam.institution }}</h2>{% endif %}
+          <span>{{ exam.title }}</span>
+        </div>
+        <div class="facts">
+          <div>Code<b>{{ exam.code }}</b></div>
+          {% if exam.subject %}<div>বিষয়<b>{{ exam.subject }}</b></div>{% endif %}
+          {% if exam.duration %}<div>সময়<b>{{ exam.duration }} মিনিট</b></div>{% endif %}
+          {% if exam.full_marks %}<div>পূর্ণমান<b>{{ exam.full_marks }}</b></div>{% endif %}
+        </div>
+        {% if exam.instruction %}<p class="rule">{{ exam.instruction }}</p>{% endif %}
+      </section>
+      {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+      <form method="post" action="/submit/" id="examForm" novalidate>
+        {% csrf_token %}
+        <div class="panel who">
+          <h3>পরীক্ষার্থীর তথ্য</h3>
+          <div class="fields">
+            <label><span>তোমার পুরো নাম <b>*</b></span><input name="name" type="text" autocomplete="name" maxlength="150" placeholder="যেমন: Md. Joy" required aria-required="true"><small></small></label>
+            <label><span>রোল / ID <b>*</b></span><input id="student_id" name="student_id" type="text" autocomplete="off" maxlength="100" placeholder="যেমন: 12" required aria-required="true"><small></small></label>
+            <label><span>ইমেইল <i>(ঐচ্ছিক)</i></span><input name="student_email" type="email" autocomplete="email" maxlength="254" placeholder="যেমন: student@example.com"><span class="field-help">ফলাফল ও History Code ইমেইলে পেতে চাইলে দিন।</span><small></small></label>
+          </div>
+          <button type="button" class="submit" id="start">পরীক্ষা শুরু করুন</button>
+          <button type="button" class="plain" id="edit" hidden>নাম বা রোল ঠিক করুন</button>
+        </div>
+
+        <div id="paper" hidden>
+        <div class="tools">
+          <button type="button" class="plain" id="focus" aria-pressed="false">একটি করে প্রশ্ন দেখুন</button>
+          <span id="pace"></span>
+        </div>
+        {% for question in questions %}
+        <div class="panel qwrap">
+          {% if question.stimulus %}
+          <aside class="stimulus">
+            <strong>{{ question.stimulus.head }}</strong>
+            {% for line in question.stimulus.body %}<div>{{ line }}</div>{% endfor %}
+          </aside>
+          {% endif %}
+          {% if question.image_url %}<img class="picture" src="{{ question.image_url }}" alt="{{ question.number }} নম্বর প্রশ্নের চিত্র">{% endif %}
+          <fieldset>
+            <legend>{{ forloop.counter }}. {{ question.text }}</legend>
+            <div class="options">
+              {% for option in question.options %}
+              <label class="option">
+                <input type="radio" name="question_{{ forloop.parentloop.counter0 }}" value="{{ option.letter }}" required>
+                <span class="dot">{{ option.letter }}</span>
+                <span class="label">{{ option.text }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <button type="button" class="mark" aria-pressed="false">পরে দেখব</button>
+        </div>
+        {% endfor %}
+        <div class="steps" id="steps" hidden>
+          <button type="button" class="plain" id="prev">আগের প্রশ্ন</button>
+          <button type="button" class="plain" id="next">পরের প্রশ্ন</button>
+        </div>
+        <button type="submit" class="submit" id="submitButton">উত্তর জমা দিন</button>
+        </div>
+      </form>
+    </div>
+
+    <aside class="panel side" id="side" hidden>
+      <h2>প্রশ্ন তালিকা</h2>
+      <p>নম্বরে চাপ দিলে সেই প্রশ্নে যাবে।</p>
+      <div class="palette" id="palette"></div>
+      <div class="legend">গাঢ় ঘর: উত্তর দেওয়া। হলুদ বর্ডার: পরে দেখব।</div>
+    </aside>
+  </main>
+  <dialog id="summary">
+    <h2>জমা দেওয়ার আগে দেখে নাও</h2>
+    <div class="facts">
+      <div>উত্তর দেওয়া<b id="sDone"></b></div>
+      <div>পরে দেখব<b id="sMark"></b></div>
+      <div>পেজ ছেড়েছ<b id="sAway"></b></div>
+    </div>
+    <button type="button" class="plain" id="back">ফিরে যাই</button>
+    <button type="button" class="submit" id="send">জমা দাও</button>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("examForm"), timer = $("timer"), button = $("submitButton");
+  var paper = $("paper"), summary = $("summary");
+  var wraps = Array.from(form.querySelectorAll(".qwrap"));
+  var texts = Array.from(form.querySelectorAll('.fields input'));
+  var key = "exam:" + timer.dataset.code;
+  var minutes = parseInt(timer.dataset.minutes, 10) || 0;
+  var saved = {}, leaving = false, interval = null, current = 0;
+
+  // Progress survives a page reload in this tab
+  try { saved = JSON.parse(sessionStorage.getItem(key)) || {}; } catch (e) {}
+  ["answers", "marks", "cuts"].forEach(function (k) { saved[k] = saved[k] || {}; });
+  saved.away = saved.away || 0;
+  function store() { try { sessionStorage.setItem(key, JSON.stringify(saved)); } catch (e) {} }
+
+  function check(input) {
+    var value = input.value.trim();
+    var ok = true;
+    var message = "";
+    if (input.name === "name") {
+      ok = value.length >= 2;
+      message = "নাম লিখতেই হবে (কমপক্ষে ২ অক্ষর)।";
+    } else if (input.name === "student_id") {
+      ok = value.length > 0;
+      message = "রোল বা ID লিখতে হবে।";
+    } else if (input.name === "student_email" && value) {
+      ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+      message = "সঠিক ইমেইল ঠিকানা লিখুন।";
+    }
+    var label = input.closest("label");
+    label.className = ok ? "good" : "wrong";
+    label.querySelector("small").textContent = ok ? "" : message;
+    return ok;
+  }
+  texts.forEach(function (input) {
+    input.value = saved[input.name] || "";
+    input.addEventListener("input", function () {
+      if (check(input)) { saved[input.name] = input.value.trim(); store(); }
+    });
+    // After the start, an emptied box goes back to the last valid value
+    input.addEventListener("blur", function () {
+      if (saved.started && !check(input)) { input.value = saved[input.name]; check(input); }
+    });
+  });
+
+  function show(i) {
+    current = Math.max(0, Math.min(wraps.length - 1, i));
+    wraps.forEach(function (w, n) { w.classList.toggle("current", n === current); });
+    $("prev").disabled = current === 0;
+    $("next").disabled = current === wraps.length - 1;
+  }
+  function go(i) { show(i); if (wraps[current]) wraps[current].scrollIntoView({ behavior: "smooth" }); }
+  $("prev").onclick = function () { go(current - 1); };
+  $("next").onclick = function () { go(current + 1); };
+  $("focus").onclick = function () {
+    var on = paper.classList.toggle("one");
+    this.setAttribute("aria-pressed", on);
+    this.textContent = on ? "সব প্রশ্ন একসাথে দেখুন" : "একটি করে প্রশ্ন দেখুন";
+    $("steps").hidden = !on;
+    show(current);
+  };
+
+  var cells = wraps.map(function (wrap, i) {
+    var cell = document.createElement("button");
+    cell.type = "button";
+    cell.textContent = i + 1;
+    cell.onclick = function () { go(i); };
+    $("palette").appendChild(cell);
+
+    wrap.querySelectorAll(".option").forEach(function (option) {
+      var radio = option.querySelector("input");
+      var id = radio.name + ":" + radio.value;
+      var row = document.createElement("div"), strike = document.createElement("button");
+      row.className = "row";
+      strike.type = "button";
+      strike.className = "strike";
+      strike.textContent = "✕";
+      strike.title = "এই অপশনটি বাদ দিন";
+      strike.setAttribute("aria-label", strike.title);
+      option.before(row);
+      row.append(option, strike);
+
+      function paintCut() {
+        option.classList.toggle("cut", !!saved.cuts[id]);
+        strike.setAttribute("aria-pressed", !!saved.cuts[id]);
+      }
+      if (saved.answers[radio.name] === radio.value) radio.checked = true;
+      radio.addEventListener("change", function () {
+        saved.answers[radio.name] = radio.value;
+        delete saved.cuts[id];
+        paintCut(); store(); update();
+      });
+      strike.onclick = function () {
+        saved.cuts[id] = !saved.cuts[id];
+        if (saved.cuts[id] && radio.checked) { radio.checked = false; delete saved.answers[radio.name]; }
+        paintCut(); store(); update();
+      };
+      paintCut();
+    });
+
+    var mark = wrap.querySelector(".mark");
+    function paint() {
+      mark.setAttribute("aria-pressed", !!saved.marks[i]);
+      cell.classList.toggle("flag", !!saved.marks[i]);
+    }
+    mark.onclick = function () { saved.marks[i] = !saved.marks[i]; store(); paint(); };
+    paint();
+    return cell;
+  });
+
+  function count() { return form.querySelectorAll("input[type=radio]:checked").length; }
+  function update() {
+    wraps.forEach(function (wrap, i) { cells[i].classList.toggle("done", !!wrap.querySelector("input:checked")); });
+    $("answered").textContent = "উত্তর দেওয়া হয়েছে " + count() + " / " + wraps.length;
+    $("progress").style.width = (wraps.length ? count() / wraps.length * 100 : 0) + "%";
+  }
+
+  function finish() {
+    leaving = true;
+    clearInterval(interval);
+    button.disabled = $("send").disabled = true;
+    button.textContent = "জমা হচ্ছে…";
+    try { sessionStorage.removeItem(key); } catch (e) {}
+  }
+
+  function tick() {
+    var left = Math.max(0, Math.ceil((saved.end - Date.now()) / 1000));
+    timer.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+    timer.classList.toggle("warn", left <= 300 && left > 60);
+    timer.classList.toggle("danger", left <= 60);
+    var rest = wraps.length - count();
+    $("pace").textContent = rest ? "বাকি প্রতিটি প্রশ্নে গড়ে " + Math.floor(left / rest) + " সেকেন্ড" : "সব প্রশ্নের উত্তর দেওয়া হয়েছে";
+    if (left > 0) return;
+    if (navigator.onLine) { finish(); form.submit(); }
+    else $("answered").textContent = "সময় শেষ। ইন্টারনেট ফিরলেই উত্তর জমা হবে।";
+  }
+
+  function open() {
+    paper.hidden = $("side").hidden = $("edit").hidden = false;
+    $("start").hidden = true;
+    texts.forEach(function (input) { input.readOnly = true; });
+    update();
+    if (minutes) { interval = setInterval(tick, 500); tick(); }
+  }
+  function begin() {
+    var bad = texts.filter(function (input) { return !check(input); })[0];
+    if (bad) { bad.focus(); return; }
+    texts.forEach(function (input) { saved[input.name] = input.value = input.value.trim(); });
+    saved.started = true;
+    saved.end = Date.now() + minutes * 60000;
+    store();
+    open();
+  }
+  $("start").onclick = begin;
+  $("edit").onclick = function () {
+    texts.forEach(function (input) { input.readOnly = false; });
+    texts[0].focus();
+  };
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!saved.started) return begin();
+    var bad = texts.filter(function (input) { return !check(input); })[0];
+    if (bad) { bad.readOnly = false; bad.focus(); return; }
+    var missing = wraps.findIndex(function (w) { return !w.querySelector("input:checked"); });
+    if (missing > -1) { alert((missing + 1) + " নম্বর প্রশ্নের উত্তর দেওয়া হয়নি।"); go(missing); return; }
+    $("sDone").textContent = count() + "/" + wraps.length;
+    $("sMark").textContent = Object.keys(saved.marks).filter(function (i) { return saved.marks[i]; }).length;
+    $("sAway").textContent = saved.away + " বার";
+    if (summary.showModal) summary.showModal();
+    else if (confirm("উত্তর জমা দিতে চান?")) $("send").onclick();
+  });
+  $("back").onclick = function () { summary.close(); };
+  $("send").onclick = function () {
+    if (!navigator.onLine) { alert("ইন্টারনেট সংযোগ নেই। সংযোগ ফিরলে আবার চেষ্টা করুন।"); return; }
+    finish();
+    form.submit();
+  };
+
+  // Tell the student when they have left the exam page
+  document.addEventListener("visibilitychange", function () {
+    if (!saved.started || leaving) return;
+    if (document.hidden) { saved.away++; store(); }
+    else alert("পরীক্ষা চলাকালীন অন্য পেজে যেও না। তুমি " + saved.away + " বার পেজ ছেড়েছ।");
+  });
+
+  document.querySelectorAll(".site-header a, .site-footer a").forEach(function (link) {
+    link.addEventListener("click", function (e) { if (!e.defaultPrevented) leaving = true; });
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (saved.started && !leaving) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  if (saved.started) { texts.forEach(check); open(); }
+})();
+</script>
+{% endblock %}

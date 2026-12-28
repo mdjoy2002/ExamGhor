@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}পরীক্ষার ইতিহাস{% endblock %}
+{% block extra_head %}
+<style>
+  :root { --ink:#1f2a6b; --text:#222636; --muted:#646a80; --line:#dddfe8; --ok:#14734f; --bad:#b3362d; --sun:#ffbe0b;
+    --site-deep:#1f2a6b; --site-green:#00806f; --site-soft:#fffaf0; --site-mark:#ffbe0b; }
+  body { background:#fffaf0 repeating-linear-gradient(transparent 0 31px,#e3ecff 31px 32px); color:var(--text); }
+  .hs { width:min(860px,calc(100% - 24px)); margin:26px auto 50px; }
+  .hs [hidden] { display:none !important; }
+  .hs button, .hs input { font-family:inherit; }
+  .hs :focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
+
+  .drift { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+  .drift i { position:absolute; top:105%; left:var(--x); width:34px; height:34px; border:2px solid var(--ink); border-radius:50%; font-style:normal; font-weight:700; line-height:30px; text-align:center; color:var(--ink); opacity:.16; animation:rise var(--t) linear var(--d) infinite; }
+  .drift i:nth-child(even) { background:var(--ink); color:#fff; }
+  @keyframes rise { to { transform:translateY(-125vh) rotate(200deg); } }
+
+  .find { padding:22px; background:var(--ink); color:#fff; border-radius:12px; border-bottom:5px solid var(--sun); }
+  .find h1 { margin:0; font-size:28px; }
+  .find p { margin:4px 0 14px; color:#d5daf5; }
+  .find form { display:flex; flex-wrap:wrap; gap:8px; }
+  .find input { flex:1 1 220px; min-width:0; padding:12px 14px; border:0; border-radius:8px; font-size:19px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+  .find button { padding:12px 26px; border:0; border-radius:8px; background:var(--sun); color:var(--ink); font-size:17px; font-weight:700; cursor:pointer; }
+  .error { margin-top:14px; padding:12px 14px; background:#fdf0ee; border-left:4px solid var(--bad); color:#8a2e22; }
+
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); margin-top:16px; background:#fff; border:1px solid var(--line); border-radius:10px; text-align:center; }
+  .stats div { padding:12px 4px; color:var(--muted); }
+  .stats div + div { border-left:1px solid var(--line); }
+  .stats b { display:block; font-size:25px; color:var(--ink); }
+
+  .entry { margin-top:16px; padding:20px; background:#fff; border:1px solid var(--line); border-top:5px solid var(--ink); border-radius:10px; animation:enter .5s ease both; }
+  @keyframes enter { from { opacity:0; transform:translateY(22px); } }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+  .top > div:first-child { min-width:0; }
+  .top h2 { margin:0 0 4px; font-size:22px; color:var(--ink); overflow-wrap:anywhere; }
+  .meta { display:flex; flex-wrap:wrap; gap:2px 18px; color:var(--muted); }
+  .score { flex:none; min-width:90px; padding:6px 12px; border:3px solid var(--ink); border-radius:10px; text-align:center; color:var(--ink); transform:rotate(-4deg); animation:stamp .5s .3s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes stamp { from { opacity:0; transform:scale(2) rotate(12deg); } }
+  .score b { display:block; font-size:28px; line-height:1.2; }
+  .score span { display:block; border-top:2px solid var(--ink); }
+  .meter { height:7px; margin:14px 0; background:#e9eaf1; }
+  .meter i { display:block; width:0; height:100%; background:var(--ok); transition:width 1s; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .actions a { padding:8px 15px; border:1px solid var(--ink); border-radius:6px; color:var(--ink); text-decoration:none; font-weight:700; }
+  .actions a.main { background:var(--ink); color:#fff; }
+
+  details { margin-top:14px; border-top:1px dashed var(--line); padding-top:12px; }
+  summary { cursor:pointer; color:var(--ink); font-weight:700; }
+  .only { margin-top:12px; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  .only[aria-pressed="true"] { background:#fff4d1; border-color:#b77900; }
+  .q { margin-top:10px; padding:14px; border:1px solid var(--line); border-left:4px solid var(--bad); border-radius:8px; }
+  .q.correct { border-left-color:var(--ok); }
+  .q.skipped { border-left-color:#9a9fb3; }
+  .status { float:right; margin-left:10px; font-weight:700; color:var(--bad); }
+  .correct .status { color:var(--ok); }
+  .skipped .status { color:var(--muted); }
+  .question { font-weight:700; line-height:1.7; white-space:pre-line; }
+  .stimulus { margin-bottom:10px; padding:10px 12px; background:#f4f5f9; line-height:1.6; }
+  .picture { display:block; max-width:100%; max-height:260px; margin:0 auto 10px; }
+  .options { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .opt { display:flex; align-items:flex-start; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+  .dot { flex:0 0 28px; height:28px; border:2px solid #9a9fb3; border-radius:50%; text-align:center; line-height:24px; font-size:14px; font-weight:700; }
+  .opt small { display:block; font-weight:700; }
+  .picked { background:#fdf0ee; border-color:var(--bad); }
+  .picked .dot { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .right { background:#edf7f2; border-color:var(--ok); }
+  .right .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
+
+  @media(max-width:600px) {
+    .hs { width:calc(100% - 20px); margin:18px auto 36px; }
+    .find { padding:18px 14px; }
+    .find h1 { font-size:24px; }
+    .stats b { font-size:20px; }
+    .stats div { padding:10px 2px; font-size:13px; }
+    .top { align-items:flex-start; gap:8px; }
+    .options { grid-template-columns:minmax(0,1fr); }
+    .entry { padding:16px 12px; }
+    .top h2 { font-size:18px; }
+    .score { min-width:64px; padding:5px 8px; }
+    .score b { font-size:22px; }
+    .actions a { flex:1 1 130px; text-align:center; }
+    .q { padding:12px 10px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .drift { display:none; } .entry, .score { animation:none; } .meter i { transition:none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="hs">
+  <div class="drift" aria-hidden="true">
+    <i style="--x:4%;--t:22s;--d:-4s">ক</i><i style="--x:12%;--t:28s;--d:-18s">খ</i>
+    <i style="--x:86%;--t:24s;--d:-9s">গ</i><i style="--x:94%;--t:30s;--d:-2s">ঘ</i>
+    <i style="--x:48%;--t:34s;--d:-21s">ক</i>
+  </div>
+
+  <section class="find">
+    <h1>পরীক্ষার ইতিহাস</h1>
+    <p>History Code দিয়ে আগের ফলাফল ও উত্তর দেখুন।</p>
+    <form method="get">
+      <input id="code" name="code" value="{{ code }}" maxlength="16" placeholder="History Code" aria-label="History Code" autocomplete="off" required>
+      <button type="submit">খুঁজুন</button>
+    </form>
+  </section>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="stats" id="stats" hidden>
+    <div><b id="nExam"></b>মোট পরীক্ষা</div>
+    <div><b id="average"></b>গড় ফলাফল</div>
+    <div><b id="best"></b>সেরা ফলাফল</div>
+  </div>
+
+  {% for entry in submissions %}
+  {% with submission=entry.submission %}
+  <article class="entry" data-score="{{ submission.score }}" data-total="{{ submission.total }}">
+    <div class="top">
+      <div>
+        <h2>{{ submission.exam.title }}</h2>
+        <div class="meta">
+          <span>{{ submission.student_name }}</span>
+          <span>রোল/ID {{ submission.student_id }}</span>
+          <span>{{ submission.submitted_at }}</span>
+        </div>
+      </div>
+      <div class="score"><b>{{ submission.score }}</b><span>{{ submission.total }}</span></div>
+    </div>
+    <div class="meter" aria-hidden="true"><i></i></div>
+    <div class="actions">
+      <a class="main" href="/submission/{{ submission.id }}/pdf/?code={{ code }}">PDF ডাউনলোড</a>
+      <a href="/submission/{{ submission.id }}/pdf/?code={{ code }}&preview=1" target="_blank">PDF দেখুন</a>
+    </div>
+    <details>
+      <summary>উত্তর বিস্তারিত দেখুন ({{ entry.review|length }}টি প্রশ্ন)</summary>
+      <button type="button" class="only" aria-pressed="false">শুধু ভুল ও বাদ পড়া প্রশ্ন</button>
+      {% for item in entry.review %}
+      <div class="q {% if item.is_correct %}correct{% elif not item.selected_letter %}skipped{% endif %}">
+        <span class="status">{% if item.is_correct %}সঠিক{% elif not item.selected_letter %}উত্তর দেননি{% else %}ভুল{% endif %}</span>
+        {% if item.stimulus %}
+        <aside class="stimulus">
+          <strong>{{ item.stimulus.head }}</strong>
+          {% for line in item.stimulus.body %}<div>{{ line }}</div>{% endfor %}
+        </aside>
+        {% endif %}
+        {% if item.image_url %}<img class="picture" src="{{ item.image_url }}" alt="{{ item.number }} নম্বর প্রশ্নের চিত্র" loading="lazy">{% endif %}
+        <div class="question">{{ item.number }}. {{ item.text }}</div>
+        <div class="options">
+          {% for option in item.options %}
+          <div class="opt{% if option.letter == item.correct_letter %} right{% elif option.letter == item.selected_letter %} picked{% endif %}">
+            <span class="dot">{{ option.letter }}</span>
+            <span>{{ option.text }}
+              {% if option.letter == item.selected_letter %}<small>আপনার উত্তর</small>{% endif %}
+              {% if option.letter == item.correct_letter and option.letter != item.selected_letter %}<small>সঠিক উত্তর</small>{% endif %}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </details>
+  </article>
+  {% endwith %}
+  {% endfor %}
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  $("code").addEventListener("input", function () { this.value = this.value.toUpperCase(); });
+
+  var results = [];
+  document.querySelectorAll(".entry").forEach(function (entry, i) {
+    var total = parseFloat(entry.dataset.total);
+    var percent = total > 0 ? Math.max(0, Math.min(100, Math.round(parseFloat(entry.dataset.score) / total * 100) || 0)) : 0;
+    results.push(percent);
+    entry.style.animationDelay = Math.min(i, 5) * 0.1 + "s";
+    setTimeout(function () { entry.querySelector(".meter i").style.width = percent + "%"; }, 300);
+
+    var only = entry.querySelector(".only");
+    only.onclick = function () {
+      var on = only.getAttribute("aria-pressed") !== "true";
+      only.setAttribute("aria-pressed", on);
+      entry.querySelectorAll(".q.correct").forEach(function (q) { q.hidden = on; });
+    };
+  });
+
+  if (results.length) {
+    $("stats").hidden = false;
+    $("nExam").textContent = results.length;
+    $("average").textContent = Math.round(results.reduce(function (a, b) { return a + b; }, 0) / results.length) + "%";
+    $("best").textContent = Math.max.apply(null, results) + "%";
+  }
+})();
+</script>
+{% endblock %}
