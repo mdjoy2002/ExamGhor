@@ -1,5 +1,6 @@
 import logging
 
+from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.urls import reverse
@@ -22,6 +23,41 @@ from .models import (
 logger = logging.getLogger(__name__)
 
 
+class SubjectAdminForm(forms.ModelForm):
+    apply_to_all_classes = forms.BooleanField(
+        required=False,
+        label="সব শ্রেণিতে বিষয়টি যোগ করুন",
+        help_text="চেক করলে নির্বাচিত শ্রেণিসহ সব শ্রেণিতে এই বিষয় যোগ হবে। আগে থেকে থাকা বিষয় duplicate হবে না।",
+    )
+    additional_classes = forms.ModelMultipleChoiceField(
+        queryset=ClassSection.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="আরও শ্রেণিতে একই বিষয় যোগ করুন",
+        help_text="এখানে বাছাই করা শ্রেণিগুলোতেও বিষয়টি যোগ হবে।",
+    )
+
+    class Meta:
+        model = Subject
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["additional_classes"].queryset = ClassSection.objects.all()
+
+
+class ChapterAdminForm(forms.ModelForm):
+    apply_to_all_matching_classes = forms.BooleanField(
+        required=False,
+        label="সব শ্রেণির একই বিষয়ের অধীনে যোগ করুন",
+        help_text="যে শ্রেণিগুলোতে একই নামের বিষয় আছে, সেগুলোতে chapter যোগ হবে। আগে থেকে থাকা chapter duplicate হবে না।",
+    )
+
+    class Meta:
+        model = Chapter
+        fields = "__all__"
+
+
 @admin.register(ClassSection)
 class ClassSectionAdmin(admin.ModelAdmin):
     list_display = ("name", "position")
@@ -30,16 +66,92 @@ class ClassSectionAdmin(admin.ModelAdmin):
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
+    form = SubjectAdminForm
     list_display = ("name", "class_section", "position")
     list_filter = ("class_section",)
     search_fields = ("name",)
 
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if obj is not None:
+            fields.remove("apply_to_all_classes")
+            fields.remove("additional_classes")
+        return fields
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change:
+            return
+
+        if form.cleaned_data.get("apply_to_all_classes"):
+            class_ids = set(ClassSection.objects.values_list("pk", flat=True))
+        else:
+            class_ids = set(
+                form.cleaned_data["additional_classes"].values_list("pk", flat=True)
+            )
+            class_ids.add(obj.class_section_id)
+        class_ids.discard(obj.class_section_id)
+
+        class_sections = ClassSection.objects.filter(pk__in=class_ids)
+        existing_class_ids = set(
+            Subject.objects.filter(
+                name=obj.name,
+                class_section__in=class_sections,
+            ).values_list("class_section_id", flat=True)
+        )
+        Subject.objects.bulk_create(
+            [
+                Subject(
+                    class_section=class_section,
+                    name=obj.name,
+                    position=obj.position,
+                )
+                for class_section in class_sections
+                if class_section.pk not in existing_class_ids
+            ],
+            ignore_conflicts=True,
+        )
+
 
 @admin.register(Chapter)
 class ChapterAdmin(admin.ModelAdmin):
+    form = ChapterAdminForm
     list_display = ("name", "subject", "position")
     list_filter = ("subject__class_section", "subject")
     search_fields = ("name", "subject__name")
+
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if obj is not None:
+            fields.remove("apply_to_all_matching_classes")
+        return fields
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change or not form.cleaned_data.get("apply_to_all_matching_classes"):
+            return
+
+        matching_subjects = list(
+            Subject.objects.filter(name=obj.subject.name).exclude(pk=obj.subject_id)
+        )
+        existing_subject_ids = set(
+            Chapter.objects.filter(
+                subject__in=matching_subjects,
+                name=obj.name,
+            ).values_list("subject_id", flat=True)
+        )
+        Chapter.objects.bulk_create(
+            [
+                Chapter(
+                    subject=subject,
+                    name=obj.name,
+                    position=obj.position,
+                )
+                for subject in matching_subjects
+                if subject.pk not in existing_subject_ids
+            ],
+            ignore_conflicts=True,
+        )
 
 
 class QuestionImageInline(admin.TabularInline):

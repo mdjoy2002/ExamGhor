@@ -89,6 +89,189 @@ class QuestionParserTests(SimpleTestCase):
         self.assertIn("-\ni. প্রথম কাজ\nii. দ্বিতীয় কাজ\niii. তৃতীয় কাজ", questions[0]["text"])
 
 
+class SubjectAdminTests(TestCase):
+    def setUp(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="subjectadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+    def test_subject_add_can_create_the_same_subject_for_every_class(self):
+        classes = [
+            ClassSection.objects.create(name="ষষ্ঠ শ্রেণি"),
+            ClassSection.objects.create(name="সপ্তম শ্রেণি"),
+            ClassSection.objects.create(name="অষ্টম শ্রেণি"),
+        ]
+        Subject.objects.create(class_section=classes[1], name="বিজ্ঞান")
+
+        add_page = self.client.get(reverse("admin:exams_subject_add"))
+        self.assertContains(add_page, 'name="apply_to_all_classes"')
+
+        response = self.client.post(
+            reverse("admin:exams_subject_add"),
+            {
+                "class_section": classes[0].pk,
+                "name": "বিজ্ঞান",
+                "position": 3,
+                "apply_to_all_classes": "on",
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Subject.objects.filter(name="বিজ্ঞান").count(),
+            len(classes),
+        )
+        for class_section in classes:
+            self.assertTrue(
+                Subject.objects.filter(
+                    class_section=class_section,
+                    name="বিজ্ঞান",
+                ).exists()
+            )
+
+    def test_subject_add_without_apply_option_only_creates_selected_class_subject(self):
+        selected_class = ClassSection.objects.create(name="ষষ্ঠ শ্রেণি")
+        ClassSection.objects.create(name="সপ্তম শ্রেণি")
+
+        response = self.client.post(
+            reverse("admin:exams_subject_add"),
+            {
+                "class_section": selected_class.pk,
+                "name": "গণিত",
+                "position": 0,
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Subject.objects.filter(name="গণিত").count(), 1)
+        self.assertEqual(
+            Subject.objects.get(name="গণিত").class_section,
+            selected_class,
+        )
+        change_page = self.client.get(
+            reverse(
+                "admin:exams_subject_change",
+                args=[Subject.objects.get(name="গণিত").pk],
+            )
+        )
+        self.assertNotContains(change_page, 'name="apply_to_all_classes"')
+        self.assertNotContains(change_page, 'name="additional_classes"')
+
+    def test_subject_add_can_apply_to_selected_additional_classes(self):
+        classes = [
+            ClassSection.objects.create(name="ষষ্ঠ শ্রেণি"),
+            ClassSection.objects.create(name="সপ্তম শ্রেণি"),
+            ClassSection.objects.create(name="অষ্টম শ্রেণি"),
+            ClassSection.objects.create(name="নবম শ্রেণি"),
+        ]
+        Subject.objects.create(class_section=classes[2], name="বিজ্ঞান")
+
+        add_page = self.client.get(reverse("admin:exams_subject_add"))
+        self.assertContains(add_page, 'name="additional_classes"')
+        self.assertContains(add_page, "নবম শ্রেণি")
+
+        response = self.client.post(
+            reverse("admin:exams_subject_add"),
+            {
+                "class_section": classes[0].pk,
+                "name": "বিজ্ঞান",
+                "position": 0,
+                "additional_classes": [classes[1].pk, classes[2].pk],
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Subject.objects.filter(name="বিজ্ঞান").count(), 3)
+        self.assertFalse(
+            Subject.objects.filter(
+                class_section=classes[3],
+                name="বিজ্ঞান",
+            ).exists()
+        )
+
+
+class ChapterAdminTests(TestCase):
+    def setUp(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="chapteradmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+    def test_chapter_add_can_apply_to_matching_subjects_in_all_classes(self):
+        classes = [
+            ClassSection.objects.create(name="ষষ্ঠ শ্রেণি"),
+            ClassSection.objects.create(name="সপ্তম শ্রেণি"),
+            ClassSection.objects.create(name="অষ্টম শ্রেণি"),
+        ]
+        subjects = [
+            Subject.objects.create(class_section=class_section, name="গণিত")
+            for class_section in classes
+        ]
+        other_subject = Subject.objects.create(
+            class_section=classes[2],
+            name="বিজ্ঞান",
+        )
+        Chapter.objects.create(subject=subjects[1], name="ভগ্নাংশ")
+
+        add_page = self.client.get(reverse("admin:exams_chapter_add"))
+        self.assertContains(add_page, 'name="apply_to_all_matching_classes"')
+
+        response = self.client.post(
+            reverse("admin:exams_chapter_add"),
+            {
+                "subject": subjects[0].pk,
+                "name": "ভগ্নাংশ",
+                "position": 2,
+                "apply_to_all_matching_classes": "on",
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Chapter.objects.filter(name="ভগ্নাংশ").count(), 3)
+        self.assertFalse(
+            Chapter.objects.filter(subject=other_subject, name="ভগ্নাংশ").exists()
+        )
+
+    def test_chapter_add_without_apply_option_only_creates_selected_subject_chapter(self):
+        class_section = ClassSection.objects.create(name="ষষ্ঠ শ্রেণি")
+        subject = Subject.objects.create(class_section=class_section, name="গণিত")
+        another_class = ClassSection.objects.create(name="সপ্তম শ্রেণি")
+        another_subject = Subject.objects.create(
+            class_section=another_class,
+            name="গণিত",
+        )
+
+        response = self.client.post(
+            reverse("admin:exams_chapter_add"),
+            {
+                "subject": subject.pk,
+                "name": "ভগ্নাংশ",
+                "position": 0,
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Chapter.objects.filter(subject=subject, name="ভগ্নাংশ").exists())
+        self.assertFalse(
+            Chapter.objects.filter(subject=another_subject, name="ভগ্নাংশ").exists()
+        )
+        chapter = Chapter.objects.get(subject=subject, name="ভগ্নাংশ")
+        change_page = self.client.get(
+            reverse("admin:exams_chapter_change", args=[chapter.pk])
+        )
+        self.assertNotContains(change_page, 'name="apply_to_all_matching_classes"')
+
+
 class ResultReviewTests(TestCase):
     def test_footer_has_clickable_social_links_and_keeps_developer_credit(self):
         response = self.client.get("/")
@@ -128,7 +311,15 @@ class ResultReviewTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ["student@example.com"])
         self.assertIn("প্রাপ্ত নম্বর: 1/1", mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
-        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="cid:exam-ghor-owl"', mail.outbox[0].alternatives[0][0])
+        email_parts = mail.outbox[0].message().walk()
+        self.assertTrue(
+            any(
+                part.get_content_type() == "image/gif"
+                and part.get("Content-ID") == "<exam-ghor-owl>"
+                for part in email_parts
+            )
+        )
         self.assertIn("History Code", mail.outbox[0].alternatives[0][0])
         submission = Submission.objects.get(exam=exam)
         self.assertIn(submission.history_code, mail.outbox[0].body)
@@ -738,7 +929,7 @@ class ExamCodeRequestTests(TestCase):
         self.assertIn("পরীক্ষায় যোগ দিন", mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
         self.assertIn(exam.code, mail.outbox[0].alternatives[0][0])
-        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="cid:exam-ghor-owl"', mail.outbox[0].alternatives[0][0])
         code_request.refresh_from_db()
         self.assertEqual(code_request.status, "sent")
         self.assertIsNotNone(code_request.sent_at)
@@ -852,7 +1043,7 @@ class GuidePageTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["student@example.com"])
         self.assertIn(reply, mail.outbox[0].body)
-        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="cid:exam-ghor-owl"', mail.outbox[0].alternatives[0][0])
         question.refresh_from_db()
         self.assertEqual(question.reply, reply)
         self.assertEqual(question.status, "replied")
@@ -923,7 +1114,7 @@ class GuidePageTests(TestCase):
         self.assertIn(question.reply, mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
         self.assertIn(question.reply, mail.outbox[0].alternatives[0][0])
-        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="cid:exam-ghor-owl"', mail.outbox[0].alternatives[0][0])
         question.refresh_from_db()
         self.assertEqual(question.status, "replied")
         self.assertIsNotNone(question.replied_at)
