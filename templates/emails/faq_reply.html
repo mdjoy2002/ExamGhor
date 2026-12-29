@@ -1,0 +1,46 @@
+{% extends "emails/base.html" %}
+{% block email_content %}
+<p style="margin:0 0 8px;color:#1f2a6b;font-size:18px;line-height:1.7;">প্রিয় <strong>{{ name }}</strong>,</p>
+<p style="margin:0 0 24px;color:#4b5477;font-size:15px;line-height:1.8;">প্রশ্ন করার জন্য ধন্যবাদ। আপনার প্রশ্নের উত্তর নিচে দেওয়া হলো।</p>
+
+<!-- Question bubble, on the right -->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
+  <tr>
+    <td width="30" style="font-size:0;">&nbsp;</td>
+    <td align="right" valign="top">
+      <div style="margin:0 6px 6px 0;color:#6b7391;font-size:12px;font-weight:800;">আপনার প্রশ্ন</div>
+      <div style="display:inline-block;padding:14px 17px;background:#fff1c4;border:1px solid #f2d478;border-radius:18px 4px 18px 18px;text-align:left;color:#4a3b08;font-size:14px;line-height:1.8;word-break:break-word;">{{ question|linebreaksbr }}</div>
+    </td>
+    <td width="46" align="right" valign="top">
+      <div style="width:36px;height:36px;margin-top:24px;border-radius:50%;background:#ffbe0b;text-align:center;line-height:36px;font-size:19px;">🙋</div>
+    </td>
+  </tr>
+</table>
+
+<!-- Answer bubble, on the left -->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;">
+  <tr>
+    <td width="46" valign="top">
+      <div style="width:36px;height:36px;margin-top:24px;border-radius:50%;background:#1f2a6b;text-align:center;line-height:36px;font-size:19px;">🦉</div>
+    </td>
+    <td align="left" valign="top">
+      <div style="margin:0 0 6px 6px;color:#14734f;font-size:12px;font-weight:800;">EXAM GHOR ADMIN-এর উত্তর</div>
+      <div style="display:inline-block;padding:16px 18px;background:#1f2a6b;border-radius:4px 18px 18px 18px;color:#ffffff;font-size:15px;line-height:1.85;word-break:break-word;">{{ reply|linebreaksbr }}</div>
+    </td>
+    <td width="30" style="font-size:0;">&nbsp;</td>
+  </tr>
+</table>
+
+<div style="padding:20px 16px;background:#eef9f5;border:1px dashed #00a896;border-radius:16px;text-align:center;">
+  <div style="margin-bottom:12px;color:#104932;font-size:15px;font-weight:800;line-height:1.7;">আরও কিছু জানতে চান?</div>
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 10px;">
+    <tr>
+      <td align="center" bgcolor="#ffbe0b" style="border:2px solid #1f2a6b;border-bottom-width:6px;border-radius:14px;">
+        <a href="{{ guide_url }}" style="display:inline-block;padding:13px 28px;color:#1f2a6b;font-size:16px;font-weight:800;text-decoration:none;">আরও প্রশ্ন করুন &nbsp;→</a>
+      </td>
+    </tr>
+  </table>
+  <div style="color:#547164;font-size:13px;line-height:1.7;">Exam Ghor-এর ব্যবহারবিধি পেজ থেকে নতুন প্রশ্ন পাঠাতে পারেন।</div>
+</div>
+{% endblock %}
+{% block owl_tip %}{% endblock %}

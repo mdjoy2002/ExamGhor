@@ -36,6 +36,8 @@
   .go { width:100%; height:54px; border:2px solid var(--ink); border-radius:14px; background:var(--sun); color:var(--ink); font-size:18px; font-weight:800; box-shadow:0 4px 0 var(--ink); cursor:pointer; }
   .go:active { transform:translateY(4px); box-shadow:none; }
   .go:disabled { opacity:.6; cursor:wait; }
+  .request-help { margin:14px 0 0; color:var(--muted); text-align:center; }
+  .request-help a { color:var(--teal); font-weight:800; }
 
   @media(max-width:700px) { .jn { grid-template-columns:1fr; } .main { order:-1; padding:26px 20px; } .side { padding:24px 20px; } }
   @media(max-width:380px) { .jn { width:calc(100% - 20px); margin:18px auto; } .main { padding:22px 14px; } .side { padding:20px 14px; } .code { font-size:22px; } }
@@ -79,6 +81,7 @@
       <label class="check"><input type="checkbox" required> <span>আমি প্রস্তুত এবং নিজে নিজে পরীক্ষা দেব।</span></label>
       <button type="submit" class="go" id="go">পরীক্ষা খুলুন</button>
     </form>
+    <p class="request-help">কোড নেই? <a href="{% url 'request_code' %}">পরীক্ষার কোডের অনুরোধ করুন</a></p>
   </section>
 </main>
 {% endblock %}

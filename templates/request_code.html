@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Exam Code অনুরোধ | Exam Ghor{% endblock %}
+{% block extra_head %}
+<style>
+  :root { --ink:#1f2a6b; --teal:#00806f; --sun:#ffbe0b; --coral:#ff5d4d; --muted:#5d678f;
+    --site-deep:#1f2a6b; --site-green:#00806f; --site-soft:#fffaf0; --site-mark:#ffbe0b; }
+  body { background:#fffaf0 repeating-linear-gradient(transparent 0 31px,#e3ecff 31px 32px); }
+  .rq { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); width:min(960px,100% - 24px); margin:28px auto; color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:22px; overflow:hidden; box-shadow:8px 8px 0 rgba(31,42,107,.15); }
+  .rq button, .rq input, .rq select, .rq textarea { font-family:inherit; }
+  .rq :focus-visible { outline:3px solid var(--coral); outline-offset:2px; }
+
+  .side { position:relative; overflow:hidden; padding:26px; background:var(--ink); color:#fff; text-align:center; }
+  .say { min-height:58px; margin-bottom:8px; padding:10px 14px; border-radius:16px; background:#fff; color:var(--ink); font-weight:700; display:grid; place-items:center; }
+  .owl { width:150px; animation:float 3s ease-in-out infinite; }
+  .eye { transform-box:fill-box; transform-origin:center; animation:blink 4s infinite; }
+  .mail { position:absolute; width:64px; top:110px; left:-70px; animation:fly 9s linear infinite; }
+  .flap { transform-box:fill-box; transform-origin:right center; animation:flap .4s ease-in-out infinite alternate; }
+  .pencil { position:absolute; right:14px; top:150px; width:34px; transform-origin:bottom; animation:sway 1.6s ease-in-out infinite alternate; }
+  @keyframes float { 50% { transform:translateY(-10px); } }
+  @keyframes blink { 0%,92%,100% { transform:scaleY(1); } 96% { transform:scaleY(.1); } }
+  @keyframes fly { 50% { transform:translateY(-26px) rotate(-8deg); } to { left:105%; } }
+  @keyframes flap { to { transform:scaleY(-.5); } }
+  @keyframes sway { from { transform:rotate(-12deg); } to { transform:rotate(12deg); } }
+  .steps { margin:18px 0 0; padding:0; list-style:none; text-align:left; counter-reset:s; }
+  .steps li { counter-increment:s; display:flex; gap:12px; margin-top:12px; line-height:1.6; }
+  .steps li::before { content:counter(s,bengali); flex:0 0 28px; height:28px; border-radius:50%; background:var(--sun); color:var(--ink); text-align:center; font-weight:800; line-height:28px; }
+
+  .main { padding:28px; min-width:0; }
+  .main h1 { margin:0 0 6px; font-size:28px; }
+  .intro, .privacy { color:var(--muted); line-height:1.6; }
+  .meter { height:8px; border-radius:8px; background:#e8ebf6; overflow:hidden; }
+  .meter i { display:block; width:0; height:100%; background:var(--teal); transition:width .4s; }
+  .main form { display:grid; gap:14px; margin-top:18px; }
+  .field { display:grid; gap:6px; font-weight:800; animation:rise .5s ease both; }
+  .field:nth-of-type(2) { animation-delay:.08s; }
+  .field:nth-of-type(3) { animation-delay:.16s; }
+  .field:nth-of-type(n+4) { animation-delay:.24s; }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } }
+  .field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea { width:100%; min-width:0; min-height:48px; padding:10px 14px; border:2px solid #c3cbe6; border-radius:12px; background:#fff; color:var(--ink); font-size:16px; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--ink); }
+  .field.done input, .field.done select, .field.done textarea { border-color:var(--teal) !important; background:#f1faf6; }
+  .field small { font-weight:400; color:var(--muted); }
+  .req { color:#b3362d; }
+  .error { color:#8a2e22; font-size:14px; font-weight:400; }
+  .fix { justify-self:start; padding:4px 10px; border:1px dashed var(--coral); border-radius:8px; background:#fff0ee; color:#8a2e22; cursor:pointer; }
+  .notice { margin:12px 0; padding:12px; border-left:4px solid var(--teal); border-radius:8px; background:#edf8f2; color:#104932; animation:rise .5s both; }
+  .send { min-height:52px; border:2px solid var(--ink); border-radius:14px; background:var(--sun); color:var(--ink); font-size:17px; font-weight:800; box-shadow:0 4px 0 var(--ink); cursor:pointer; }
+  .send:active { transform:translateY(4px); box-shadow:none; }
+  .send:disabled { opacity:.6; cursor:wait; }
+  .back { display:inline-block; color:var(--teal); font-weight:800; }
+
+  @media(max-width:720px) {
+    .rq { grid-template-columns:minmax(0,1fr); margin:14px auto; }
+    .side { padding:18px; }
+    .owl { width:100px; }
+    .mail { top:96px; }
+    .pencil { top:100px; }
+    .steps { display:none; }
+    .main { padding:20px 16px; }
+    .main h1 { font-size:23px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .rq * { animation:none !important; transition:none !important; } .mail { display:none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="rq">
+  <aside class="side">
+    <div class="say" id="say" aria-live="polite">তথ্যগুলো দাও, আমি পাশে আছি!</div>
+    <svg class="owl" viewBox="0 0 200 190" aria-hidden="true">
+      <path d="M50 55L45 15l40 25zM150 55l5-40-40 25z" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="108" rx="68" ry="76" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="140" rx="40" ry="36" fill="#fff0c9"/>
+      <g class="eye"><circle cx="76" cy="88" r="25" fill="#fff"/><circle cx="78" cy="90" r="11" fill="#1f2a6b"/></g>
+      <g class="eye"><circle cx="124" cy="88" r="25" fill="#fff"/><circle cx="122" cy="90" r="11" fill="#1f2a6b"/></g>
+      <path d="M90 108h20l-10 16z" fill="#ffbe0b"/>
+    </svg>
+    <svg class="mail" viewBox="0 0 80 50" aria-hidden="true">
+      <path class="flap" d="M22 22Q0 2 2 26q8 8 20 4z" fill="#cdd6ff"/>
+      <rect x="20" y="10" width="56" height="36" rx="4" fill="#fff" stroke="#ffbe0b" stroke-width="3"/>
+      <path d="M22 13l26 20 26-20" fill="none" stroke="#ff5d4d" stroke-width="3"/>
+    </svg>
+    <svg class="pencil" viewBox="0 0 30 80" aria-hidden="true">
+      <path d="M7 18l8-16 8 16z" fill="#fff0c9"/><path d="M7 18h16v52H7z" fill="#ffbe0b"/>
+      <path d="M7 70h16v8H7z" fill="#ff5d4d"/>
+      <circle cx="12" cy="34" r="2.5" fill="#1f2a6b"/><circle cx="19" cy="34" r="2.5" fill="#1f2a6b"/>
+      <path d="M11 42q4 5 9 0" fill="none" stroke="#1f2a6b" stroke-width="2"/>
+    </svg>
+    <ol class="steps">
+      <li>পরীক্ষা বেছে নিয়ে তথ্য জমা দাও।</li>
+      <li>Admin অনুরোধটি যাচাই করবেন।</li>
+      <li>অনুমোদন হলে ইমেইলে code পাবে।</li>
+    </ol>
+  </aside>
+
+  <section class="main">
+    <h1>পরীক্ষার code অনুরোধ</h1>
+    <p class="intro">যে পরীক্ষায় অংশ নিতে চাও সেটি বেছে নিয়ে তোমার তথ্য দাও। Admin অনুমোদন করলে নির্বাচিত পরীক্ষার code তোমার ইমেইলে পাঠানো হবে।</p>
+    {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <form method="post" id="requestForm">
+      {% csrf_token %}
+      {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+      {% for error in form.non_field_errors %}<div class="error" role="alert">{{ error }}</div>{% endfor %}
+      {% for field in form.visible_fields %}
+      <label class="field" for="{{ field.id_for_label }}">
+        <span>{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</span>
+        {{ field }}
+        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </label>
+      {% endfor %}
+      <button class="send" type="submit" id="send">অনুরোধ জমা দিন</button>
+    </form>
+    <p class="privacy">অনুরোধ অনুমোদিত হলে দেওয়া ইমেইল ঠিকানায় পরীক্ষার code পাঠানো হবে। ঠিকানাটি সঠিকভাবে লেখো।</p>
+    <a class="back" href="{% url 'home' %}">← হোমপেজে ফিরুন</a>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var form = document.getElementById("requestForm"), say = document.getElementById("say");
+  var send = document.getElementById("send");
+  var fields = Array.from(form.querySelectorAll(".field input, .field select, .field textarea"));
+
+  function update() {
+    var needed = fields.filter(function (f) { return f.required; });
+    var done = needed.filter(function (f) { return f.value.trim() && f.checkValidity(); });
+    fields.forEach(function (f) { f.closest(".field").classList.toggle("done", !!f.value.trim() && f.checkValidity()); });
+    document.getElementById("meter").style.width = (needed.length ? done.length / needed.length * 100 : 0) + "%";
+    if (needed.length && done.length === needed.length) say.textContent = "সব ঠিক আছে, এবার জমা দাও!";
+  }
+
+  fields.forEach(function (f) {
+    f.addEventListener("focus", function () {
+      say.textContent = f.type === "email" ? "ইমেইলটা ভালো করে দেখে লেখো।" : f.tagName === "SELECT" ? "কোন পরীক্ষা দিতে চাও?" : "এই ঘরটা পূরণ করো।";
+    });
+    f.addEventListener("input", update);
+    f.addEventListener("change", update);
+  });
+
+  // Suggest a fix for common email typing mistakes
+  var typos = { "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmail.co": "gmail.com", "gamil.com": "gmail.com", "yaho.com": "yahoo.com", "hotmial.com": "hotmail.com" };
+  form.querySelectorAll('input[type="email"]').forEach(function (email) {
+    var fix = document.createElement("button");
+    fix.type = "button";
+    fix.className = "fix";
+    fix.hidden = true;
+    email.after(fix);
+    email.addEventListener("input", function () {
+      var parts = email.value.trim().split("@");
+      var right = parts.length === 2 && typos.hasOwnProperty(parts[1].toLowerCase()) && typos[parts[1].toLowerCase()];
+      fix.hidden = !right;
+      if (right) { fix.textContent = "তুমি কি " + parts[0] + "@" + right + " লিখতে চেয়েছ?"; fix.dataset.value = parts[0] + "@" + right; }
+    });
+    fix.addEventListener("click", function (e) {
+      e.preventDefault();
+      email.value = fix.dataset.value;
+      fix.hidden = true;
+      update();
+    });
+  });
+
+  form.addEventListener("submit", function () {
+    send.disabled = true;
+    send.textContent = "পাঠানো হচ্ছে…";
+    say.textContent = "তোমার অনুরোধ পাঠাচ্ছি!";
+  });
+  window.addEventListener("pageshow", function () {
+    send.disabled = false;
+    send.textContent = "অনুরোধ জমা দিন";
+  });
+  update();
+})();
+</script>
+{% endblock %}

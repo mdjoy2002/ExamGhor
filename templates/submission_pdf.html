@@ -40,20 +40,26 @@
     .watermark {
       {% if exam.pdf_watermark_enabled %}
       position: fixed;
-      left: 18%;
+      left: 8%;
       top: 42%;
       z-index: -1;
+      width: 84%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4mm;
       transform: rotate(-30deg);
-      text-align: center;
-      color: rgba(100, 100, 100, 0.12);
-      font-size: 22pt;
+      color: rgba(55, 65, 110, 0.16);
+      font-size: 13pt;
       font-weight: bold;
       white-space: nowrap;
       {% else %}
       display: none;
       {% endif %}
     }
-    .watermark small { display: block; font-size: 13pt; }
+    .watermark-owl { width: 22mm; height: 22mm; flex: 0 0 22mm; opacity: .16; }
+    .watermark-text { line-height: 1.2; }
+    .watermark-brand { margin-left: 3mm; padding-left: 3mm; border-left: .5mm solid currentColor; }
     .exam-header {
       border: 1px solid #222;
       text-align: center;
@@ -130,7 +136,17 @@
 </head>
 <body>
   <div class="watermark">
-    {{ exam.pdf_watermark_text }}
+    <svg class="watermark-owl" viewBox="0 0 200 190" aria-hidden="true">
+      <path d="M50 55L45 15l40 25zM150 55l5-40-40 25z" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="108" rx="68" ry="76" fill="#ff8a3d"/>
+      <ellipse cx="100" cy="140" rx="40" ry="36" fill="#fff0c9"/>
+      <circle cx="76" cy="88" r="25" fill="#fff"/><circle cx="124" cy="88" r="25" fill="#fff"/>
+      <circle cx="78" cy="90" r="11" fill="#1f2a6b"/><circle cx="122" cy="90" r="11" fill="#1f2a6b"/>
+      <path d="M90 108h20l-10 16z" fill="#ffbe0b"/>
+      <ellipse cx="42" cy="128" rx="22" ry="40" fill="#e56a22"/>
+      <ellipse cx="158" cy="128" rx="22" ry="40" fill="#e56a22"/>
+    </svg>
+    <span class="watermark-text">{{ exam.pdf_watermark_text }}<span class="watermark-brand">Exam Ghor</span></span>
   </div>
 
   <header class="exam-header">

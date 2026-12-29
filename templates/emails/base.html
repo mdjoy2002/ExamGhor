@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light">
+  <title>{{ heading }} | Exam Ghor</title>
+  <style>
+    @media screen and (max-width:620px) {
+      .email-shell { width:100% !important; }
+      .email-pad { padding:24px 18px !important; }
+      .email-heading { font-size:25px !important; }
+      .stack { display:block !important; width:100% !important; text-align:center !important; box-sizing:border-box; }
+      .owl-cell { padding:0 0 18px !important; }
+      .btn-cell { display:block !important; padding:0 0 10px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#fff6e0;color:#20274f;font-family:Arial,'Segoe UI',sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{{ preheader }}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#fff6e0;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <table class="email-shell" role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:2px solid #1f2a6b;border-radius:22px;border-collapse:separate;overflow:hidden;">
+          <tr>
+            <td style="padding:16px 26px;background:#1f2a6b;border-radius:19px 19px 0 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="color:#ffffff;font-size:22px;font-weight:800;">Exam Ghor</td>
+                  <td align="right" style="font-size:13px;font-weight:800;color:#1f2a6b;white-space:nowrap;">
+                    <span style="display:inline-block;width:24px;line-height:24px;border-radius:50%;background:#ffffff;text-align:center;">ক</span>
+                    <span style="display:inline-block;width:24px;line-height:24px;border-radius:50%;background:#ffbe0b;text-align:center;">খ</span>
+                    <span style="display:inline-block;width:24px;line-height:24px;border-radius:50%;background:#ffffff;text-align:center;">গ</span>
+                    <span style="display:inline-block;width:24px;line-height:24px;border-radius:50%;background:#ffffff;text-align:center;">ঘ</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 26px 24px;background:#1f2a6b;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td class="stack owl-cell" width="120" align="center" valign="middle">
+                    {% if owl_url %}
+                    <img src="{{ owl_url }}" width="120" height="120" alt="পড়ুয়া পেঁচা" style="display:block;margin:0 auto;border:0;">
+                    {% else %}
+                    <div style="width:96px;height:96px;margin:0 auto;border-radius:50%;background:#ffbe0b;font-size:54px;line-height:96px;text-align:center;">🦉</div>
+                    {% endif %}
+                  </td>
+                  <td class="stack" valign="middle" style="padding-left:14px;">
+                    <div style="padding:18px 20px;background:#ffffff;border-radius:18px;border-bottom:5px solid #ffbe0b;">
+                      <div style="color:#00806f;font-size:13px;font-weight:800;">পড়ুয়া পেঁচা বলছে, তোমার জন্য খবর আছে!</div>
+                      <h1 class="email-heading" style="margin:6px 0 0;color:#1f2a6b;font-size:27px;line-height:1.35;">{{ heading }}</h1>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="height:6px;font-size:0;line-height:0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td width="33%" height="6" bgcolor="#ff5d4d" style="font-size:0;">&nbsp;</td>
+                  <td width="34%" height="6" bgcolor="#ffbe0b" style="font-size:0;">&nbsp;</td>
+                  <td width="33%" height="6" bgcolor="#00a896" style="font-size:0;">&nbsp;</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="email-pad" style="padding:30px 34px;">
+              <p style="margin:0 0 22px;color:#505a7d;font-size:16px;line-height:1.8;">{{ intro }}</p>
+              {% block email_content %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td class="email-pad" style="padding:0 34px 28px;">
+              <div style="padding:14px 16px;background:#eef9f5;border:1px dashed #00a896;border-radius:12px;color:#104932;font-size:13px;line-height:1.7;">
+                <strong>পেঁচার পরামর্শ:</strong> পরীক্ষার আগে ইন্টারনেট সংযোগ দেখে নাও, আর প্রতিটি প্রশ্ন মন দিয়ে পড়ো। শুভকামনা!
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:22px 26px;background:#f5f6fc;border-top:1px solid #e1e5f1;border-radius:0 0 19px 19px;">
+              <p style="margin:0 0 14px;color:#4b5477;font-size:13px;line-height:1.7;">শুভেচ্ছান্তে,<br><strong style="color:#1f2a6b;font-size:15px;">Exam Ghor Team</strong></p>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td class="btn-cell" style="padding:0 5px;">
+                    <a href="https://wa.me/8801736712955" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#128c4a;color:#ffffff;font-size:13px;font-weight:800;text-decoration:none;">💬 WhatsApp</a>
+                  </td>
+                  <td class="btn-cell" style="padding:0 5px;">
+                    <a href="tel:+8801736712955" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#1f2a6b;color:#ffffff;font-size:13px;font-weight:800;text-decoration:none;">📞 01736712955</a>
+                  </td>
+                  <td class="btn-cell" style="padding:0 5px;">
+                    <a href="https://www.facebook.com/mdimtiaz.joy.50" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#1866d6;color:#ffffff;font-size:13px;font-weight:800;text-decoration:none;">Facebook</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:14px 0 0;color:#7a829c;font-size:12px;">Website design &amp; developed by <strong>Md. Imtiaz Sarder</strong></p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:14px 0 0;color:#777e95;font-size:11px;line-height:1.5;">আপনি Exam Ghor-এ দেওয়া তথ্যের ভিত্তিতে এই ইমেইল পেয়েছেন।</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>s

@@ -1,4 +1,7 @@
+import base64
+import mimetypes
 from django.conf import settings
+from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from io import BytesIO
@@ -7,9 +10,11 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 from django.template.loader import render_to_string
-from django.core.mail import send_mail
+
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.templatetags.static import static
+from django.urls import reverse
 import logging
 import shutil
 import subprocess
@@ -18,9 +23,21 @@ import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
+from .forms import ExamCodeRequestForm, SupportQuestionForm
+from .emailing import send_branded_email
 from .models import Exam, Submission
 
 logger = logging.getLogger(__name__)
+
+
+def _pdf_image_data_uri(image_file):
+    content_type = mimetypes.guess_type(image_file.name)[0]
+    if not content_type or not content_type.startswith("image/"):
+        raise ValueError(f"Unsupported question image type: {image_file.name}")
+
+    with image_file.open("rb") as source:
+        image_data = base64.b64encode(source.read()).decode("ascii")
+    return f"data:{content_type};base64,{image_data}"
 
 
 def attach_question_images(exam, questions):
@@ -74,6 +91,25 @@ def home(request):
     })
 
 
+def guide(request):
+    form = SupportQuestionForm(
+        request.POST if request.method == "POST" else None,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(
+            request,
+            "আপনার প্রশ্নটি জমা হয়েছে। Admin উত্তর দিলে এই ইমেইলে জানানো হবে।",
+        )
+        return redirect(f"{reverse('guide')}?tab=faq")
+
+    active_tab = "faq" if request.GET.get("tab") == "faq" or request.method == "POST" else "code"
+    return render(request, "guide.html", {
+        "question_form": form,
+        "active_tab": active_tab,
+    })
+
+
 def join_exam(request):
     error = None
     code = request.GET.get("code", "").strip().upper()
@@ -91,6 +127,27 @@ def join_exam(request):
             return redirect("take_exam")
         error = "এই code-এর কোনো প্রকাশিত পরীক্ষা পাওয়া যায়নি।"
     return render(request, "join.html", {"error": error})
+
+
+def request_exam_code(request):
+    initial = {}
+    exam_id = request.GET.get("exam")
+    if exam_id:
+        initial["exam"] = Exam.objects.filter(pk=exam_id, published=True).first()
+
+    form = ExamCodeRequestForm(
+        request.POST if request.method == "POST" else None,
+        initial=initial,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(
+            request,
+            "আপনার অনুরোধটি জমা হয়েছে। Admin অনুমোদন করলে নির্বাচিত পরীক্ষার code ইমেইলে পাঠানো হবে।",
+        )
+        return redirect("request_code")
+
+    return render(request, "request_code.html", {"form": form})
 
 
 def take_exam(request):
@@ -137,15 +194,20 @@ def submit_exam(request):
             "questions": questions,
             "error": "রোল / ID অবশ্যই দিতে হবে।",
         })
-    if student_email:
-        try:
-            validate_email(student_email)
-        except ValidationError:
-            return render(request, "exam.html", {
-                "exam": exam,
-                "questions": questions,
-                "error": "সঠিক ইমেইল ঠিকানা লিখুন।",
-            })
+    if not student_email:
+        return render(request, "exam.html", {
+            "exam": exam,
+            "questions": questions,
+            "error": "ফলাফল ও History Code ইমেইলে পেতে ইমেইল ঠিকানা লিখুন।",
+        })
+    try:
+        validate_email(student_email)
+    except ValidationError:
+        return render(request, "exam.html", {
+            "exam": exam,
+            "questions": questions,
+            "error": "সঠিক ইমেইল ঠিকানা লিখুন।",
+        })
 
     answers = {}
     score = 0
@@ -193,9 +255,9 @@ def submit_exam(request):
             f"/submission/{submission.id}/pdf/?code={submission.history_code}"
         )
         try:
-            sent_count = send_mail(
-                subject=f"{exam.title} — পরীক্ষার ফলাফল",
-                message=(
+            sent_count = send_branded_email(
+                f"{exam.title} — পরীক্ষার ফলাফল",
+                (
                     f"নাম: {name}\n"
                     f"রোল/ID: {student_id}\n"
                     f"পরীক্ষা: {exam.title}\n"
@@ -203,14 +265,26 @@ def submit_exam(request):
                     f"History Code: {submission.history_code}\n"
                     f"ফলাফল PDF: {result_url}\n"
                 ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[student_email],
-                fail_silently=False,
+                "emails/exam_result.html",
+                {
+                    "heading": "পরীক্ষার ফলাফল তৈরি",
+                    "intro": f"{exam.title} পরীক্ষাটি সম্পন্ন করার জন্য ধন্যবাদ।",
+                    "preheader": f"{exam.title} পরীক্ষায় আপনার ফলাফল {score}/{len(questions)}",
+                    "name": name,
+                    "student_id": student_id,
+                    "exam_title": exam.title,
+                    "score": score,
+                    "total": len(questions),
+                    "history_code": submission.history_code,
+                    "result_url": result_url,
+                    "owl_url": request.build_absolute_uri(static("owl.gif")),
+                },
+                [student_email],
             )
             email_status = "sent" if sent_count else "failed"
         except Exception:
             email_status = "failed"
-            logger.exception("Could not send exam result email to %s", student_email)
+            logger.exception("Could not send exam result email for submission %s", submission.pk)
     request.session.pop("student_exam_id", None)
     return render(request, "result.html", {
         "title": exam.title,
@@ -261,8 +335,9 @@ def submission_pdf(request, submission_id):
         return HttpResponse("Bangla font is missing", status=500)
     review = submission.get_review()
     for item in review:
-        if item.get("image_url"):
-            item["image_url"] = request.build_absolute_uri(item["image_url"])
+        image_file = item.pop("image_file", None)
+        if image_file:
+            item["image_url"] = _pdf_image_data_uri(image_file)
 
     html = render_to_string("submission_pdf.html", {
         "submission": submission,

@@ -76,6 +76,23 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     EMAIL_HOST_USER or "Exam Ghor <noreply@examghor.local>",
 )
 
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "exams_console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "exams": {
+            "handlers": ["exams_console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}
+
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "fonts"]
 STATIC_ROOT = BASE_DIR / "staticfiles"

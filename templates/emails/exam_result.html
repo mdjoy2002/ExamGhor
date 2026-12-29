@@ -1,0 +1,44 @@
+{% extends "emails/base.html" %}
+{% block email_content %}
+{% widthratio score total 100 as percent %}
+<p style="margin:0 0 10px;color:#1f2a6b;font-size:18px;line-height:1.7;">প্রিয় <strong>{{ name }}</strong>,</p>
+<p style="margin:0 0 22px;color:#4b5477;font-size:15px;line-height:1.8;">আপনার <strong style="color:#1f2a6b;">{{ exam_title }}</strong> পরীক্ষার ফলাফল তৈরি হয়েছে।</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;border:2px solid #1f2a6b;border-radius:18px;border-collapse:separate;">
+  <tr>
+    <td align="center" style="padding:12px;background:#1f2a6b;border-radius:15px 15px 0 0;color:#ffbe0b;font-size:13px;font-weight:800;letter-spacing:1px;">★ &nbsp;ফলাফল কার্ড&nbsp; ★</td>
+  </tr>
+  <tr>
+    <td align="center" style="padding:22px 18px;">
+      <div style="color:#6b728d;font-size:13px;font-weight:700;">আপনার প্রাপ্ত নম্বর</div>
+      <div style="display:inline-block;margin:10px 0;padding:10px 26px;border:3px solid #1f2a6b;border-radius:16px;color:#1f2a6b;">
+        <div style="font-size:40px;font-weight:800;line-height:1.2;">{{ score }}</div>
+        <div style="border-top:2px solid #1f2a6b;font-size:19px;line-height:1.7;">{{ total }}</div>
+      </div>
+      <div style="margin:4px 0 8px;color:#14734f;font-size:16px;font-weight:800;">প্রাপ্ত হার: {{ percent }}%</div>
+      <div style="max-width:320px;height:10px;margin:0 auto;background:#e8ebf4;border-radius:10px;text-align:left;font-size:0;line-height:0;">
+        <div style="width:{{ percent }}%;max-width:100%;height:10px;background:#00a896;border-radius:10px;">&nbsp;</div>
+      </div>
+      <div style="margin-top:14px;color:#606987;font-size:13px;">রোল/ID: <strong style="color:#303957;">{{ student_id }}</strong></div>
+    </td>
+  </tr>
+</table>
+
+<div style="margin:0 0 8px;color:#4b5477;font-size:14px;line-height:1.7;">ফলাফল পরে দেখতে এই <strong>History Code</strong> সংরক্ষণ করুন:</div>
+<div style="margin:0 0 22px;padding:14px 10px;background:#fff8e1;border:2px dashed #e0a400;border-radius:12px;text-align:center;color:#1f2a6b;font-family:Consolas,'Courier New',monospace;font-size:23px;font-weight:800;letter-spacing:3px;word-break:break-all;">{{ history_code }}</div>
+
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 12px;">
+  <tr>
+    <td align="center" bgcolor="#ffbe0b" style="border:2px solid #1f2a6b;border-bottom-width:6px;border-radius:14px;">
+      <a href="{{ result_url }}" style="display:inline-block;padding:14px 30px;color:#1f2a6b;font-size:17px;font-weight:800;text-decoration:none;">ফলাফল PDF দেখুন &nbsp;→</a>
+    </td>
+  </tr>
+</table>
+<p style="margin:0 0 22px;text-align:center;color:#7a829c;font-size:12px;line-height:1.7;word-break:break-all;">
+  বোতাম কাজ না করলে এই link খুলুন:<br><a href="{{ result_url }}" style="color:#00806f;">{{ result_url }}</a>
+</p>
+
+<div style="padding:13px 16px;background:#f3f5ff;border-left:4px solid #1f2a6b;border-radius:8px;color:#414a70;font-size:13px;line-height:1.7;">
+  History Code ও Exam Code আলাদা। উত্তর পর্যালোচনা এবং PDF পেতে History Code ব্যবহার করুন।
+</div>
+{% endblock %}

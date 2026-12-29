@@ -1,6 +1,25 @@
-from django.contrib import admin
+import logging
 
-from .models import Chapter, ClassSection, Exam, QuestionImage, Subject, Submission
+from django.conf import settings
+from django.contrib import admin, messages
+from django.urls import reverse
+from django.templatetags.static import static
+from django.utils import timezone
+from urllib.parse import urlencode
+
+from .emailing import send_branded_email
+from .models import (
+    Chapter,
+    ClassSection,
+    Exam,
+    ExamCodeRequest,
+    QuestionImage,
+    Subject,
+    SupportQuestion,
+    Submission,
+)
+
+logger = logging.getLogger(__name__)
 
 
 @admin.register(ClassSection)
@@ -95,3 +114,294 @@ class SubmissionAdmin(admin.ModelAdmin):
     list_filter = ("exam", "submitted_at")
     search_fields = ("student_name", "student_id", "exam__code")
     readonly_fields = ("exam", "student_name", "student_id", "answers", "score", "total", "submitted_at", "history_code")
+
+
+@admin.register(ExamCodeRequest)
+class ExamCodeRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "student_name",
+        "student_email",
+        "student_id",
+        "exam",
+        "status",
+        "created_at",
+        "sent_at",
+    )
+    list_filter = ("status", "exam", "created_at")
+    search_fields = ("student_name", "student_email", "student_id", "exam__title", "exam__code")
+    readonly_fields = (
+        "exam",
+        "student_name",
+        "student_email",
+        "student_id",
+        "status",
+        "created_at",
+        "sent_at",
+    )
+    fieldsets = (
+        (None, {
+            "fields": readonly_fields,
+            "description": "পরীক্ষার code ইমেইলে পাঠাতে Save করুন।",
+        }),
+    )
+    actions = ("send_exam_codes",)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        result = self._send_exam_code(request, obj)
+        if result == "sent":
+            self.message_user(
+                request,
+                "পরীক্ষার code ইমেইলে পাঠানো হয়েছে।",
+                level=messages.SUCCESS,
+            )
+        elif result == "console":
+            self.message_user(
+                request,
+                "Console email চালু আছে—বাস্তব ইমেইল পাঠাতে SMTP email configuration দিন।",
+                level=messages.ERROR,
+            )
+        elif result == "failed":
+            self.message_user(
+                request,
+                "ইমেইল পাঠানো যায়নি; অনুরোধটি অপেক্ষমাণ আছে। Email configuration/log পরীক্ষা করুন।",
+                level=messages.ERROR,
+            )
+        elif result == "unpublished":
+            self.message_user(
+                request,
+                "পরীক্ষাটি publish করা নেই; code পাঠানো হয়নি।",
+                level=messages.WARNING,
+            )
+        elif result == "skipped":
+            self.message_user(
+                request,
+                "এই অনুরোধে code আগেই পাঠানো হয়েছে; আবার পাঠানো হয়নি।",
+                level=messages.INFO,
+            )
+
+    def _send_exam_code(self, request, code_request):
+        if code_request.status != "pending":
+            return "skipped"
+        if not code_request.exam.published:
+            return "unpublished"
+        if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+            return "console"
+
+        join_url = request.build_absolute_uri(
+            f"{reverse('join')}?{urlencode({'code': code_request.exam.code})}"
+        )
+        try:
+            subject = f"{code_request.exam.title} — পরীক্ষার code"
+            text_body = (
+                f"প্রিয় {code_request.student_name},\n\n"
+                f"আপনার অনুরোধ করা পরীক্ষার code:\n"
+                f"{code_request.exam.code}\n\n"
+                f"পরীক্ষা: {code_request.exam.title}\n"
+                f"পরীক্ষায় যোগ দিন: {join_url}\n\n"
+                "পরীক্ষার code অন্য কারও সঙ্গে শেয়ার করবেন না।"
+            )
+            sent_count = send_branded_email(
+                subject,
+                text_body,
+                "emails/exam_code.html",
+                {
+                    "heading": "আপনার Exam Code তৈরি",
+                    "intro": "অনুরোধ অনুমোদিত হয়েছে। নিচের code দিয়ে পরীক্ষায় যোগ দিন।",
+                    "preheader": f"{code_request.exam.title} পরীক্ষার code: {code_request.exam.code}",
+                    "name": code_request.student_name,
+                    "code": code_request.exam.code,
+                    "exam_title": code_request.exam.title,
+                    "join_url": join_url,
+                    "owl_url": request.build_absolute_uri(static("owl.gif")),
+                },
+                [code_request.student_email],
+            )
+        except Exception:
+            logger.exception(
+                "Could not send exam code request %s to %s",
+                code_request.pk,
+                code_request.student_email,
+            )
+            return "failed"
+
+        if sent_count != 1:
+            logger.error("Exam code email was not sent for request %s", code_request.pk)
+            return "failed"
+
+        code_request.status = "sent"
+        code_request.sent_at = timezone.now()
+        code_request.save(update_fields=("status", "sent_at"))
+        return "sent"
+
+    @admin.action(description="নির্বাচিত অনুরোধে পরীক্ষার code পাঠিয়ে অনুমোদন করুন")
+    def send_exam_codes(self, request, queryset):
+        if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+            self.message_user(
+                request,
+                "Console email চালু আছে—বাস্তব ইমেইল পাঠাতে SMTP email configuration দিন।",
+                level=messages.ERROR,
+            )
+            return
+
+        sent = 0
+        skipped = 0
+        failed = 0
+        for code_request in queryset.select_related("exam"):
+            result = self._send_exam_code(request, code_request)
+            if result in ("skipped", "unpublished"):
+                skipped += 1
+            elif result == "failed":
+                failed += 1
+            elif result == "sent":
+                sent += 1
+
+        if sent:
+            self.message_user(
+                request,
+                f"{sent}টি অনুরোধে পরীক্ষার code ইমেইলে পাঠানো হয়েছে।",
+                level=messages.SUCCESS,
+            )
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped}টি অনুরোধ বাদ গেছে—অনুরোধটি আগে পাঠানো হয়েছে অথবা পরীক্ষা unpublish করা।",
+                level=messages.WARNING,
+            )
+        if failed:
+            self.message_user(
+                request,
+                f"{failed}টি ইমেইল পাঠানো যায়নি; অনুরোধগুলো অপেক্ষমাণ আছে। Email configuration/log পরীক্ষা করুন।",
+                level=messages.ERROR,
+            )
+
+
+@admin.register(SupportQuestion)
+class SupportQuestionAdmin(admin.ModelAdmin):
+    list_display = (
+        "student_name",
+        "student_email",
+        "status",
+        "created_at",
+        "replied_at",
+    )
+    list_filter = ("status", "created_at")
+    search_fields = ("student_name", "student_email", "question")
+    readonly_fields = (
+        "student_name",
+        "student_email",
+        "question",
+        "status",
+        "created_at",
+        "replied_at",
+    )
+    fieldsets = (
+        ("শিক্ষার্থীর প্রশ্ন", {
+            "fields": ("student_name", "student_email", "question", "status", "created_at"),
+        }),
+        ("Admin-এর উত্তর", {
+            "fields": ("reply", "replied_at"),
+        }),
+    )
+    actions = ("send_replies",)
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = list(self.readonly_fields)
+        if obj and obj.status == "replied":
+            readonly_fields.append("reply")
+        return readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(description="নির্বাচিত প্রশ্নের উত্তর ইমেইলে পাঠিয়ে সম্পন্ন করুন")
+    def send_replies(self, request, queryset):
+        if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+            self.message_user(
+                request,
+                "Console email চালু আছে—বাস্তব ইমেইল পাঠাতে SMTP email configuration দিন।",
+                level=messages.ERROR,
+            )
+            return
+
+        sent = 0
+        skipped = 0
+        missing_reply = 0
+        failed = 0
+        for question in queryset:
+            if question.status != "pending":
+                skipped += 1
+                continue
+            if not question.reply.strip():
+                missing_reply += 1
+                continue
+
+            try:
+                subject = "Exam Ghor — আপনার প্রশ্নের উত্তর"
+                text_body = (
+                    f"প্রিয় {question.student_name},\n\n"
+                    "আপনার পাঠানো প্রশ্নের উত্তর:\n\n"
+                    f"{question.reply.strip()}\n\n"
+                    "Exam Ghor"
+                )
+                sent_count = send_branded_email(
+                    subject,
+                    text_body,
+                    "emails/faq_reply.html",
+                    {
+                        "heading": "আপনার প্রশ্নের উত্তর এসেছে",
+                        "intro": "Exam Ghor Admin আপনার পাঠানো প্রশ্নের উত্তর দিয়েছেন।",
+                        "preheader": f"আপনার প্রশ্নের উত্তর: {question.reply.strip()[:100]}",
+                        "name": question.student_name,
+                        "question": question.question,
+                        "reply": question.reply.strip(),
+                        "guide_url": request.build_absolute_uri(
+                            f"{reverse('guide')}?tab=faq"
+                        ),
+                        "owl_url": request.build_absolute_uri(static("owl.gif")),
+                    },
+                    [question.student_email],
+                )
+            except Exception:
+                failed += 1
+                logger.exception(
+                    "Could not send FAQ reply for question %s to %s",
+                    question.pk,
+                    question.student_email,
+                )
+                continue
+
+            if sent_count != 1:
+                failed += 1
+                logger.error("FAQ reply email was not sent for question %s", question.pk)
+                continue
+
+            question.status = "replied"
+            question.replied_at = timezone.now()
+            question.save(update_fields=("status", "replied_at"))
+            sent += 1
+
+        if sent:
+            self.message_user(
+                request,
+                f"{sent}টি উত্তরের ইমেইল পাঠানো হয়েছে।",
+                level=messages.SUCCESS,
+            )
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped}টি প্রশ্ন আগে উত্তর দেওয়া হয়েছে; সেগুলো বাদ গেছে।",
+                level=messages.WARNING,
+            )
+        if missing_reply:
+            self.message_user(
+                request,
+                f"{missing_reply}টি প্রশ্নে উত্তর লেখা হয়নি; আগে উত্তর লিখে Save করুন।",
+                level=messages.WARNING,
+            )
+        if failed:
+            self.message_user(
+                request,
+                f"{failed}টি উত্তর ইমেইলে পাঠানো যায়নি; প্রশ্নগুলো অপেক্ষমাণ আছে। Email configuration/log পরীক্ষা করুন।",
+                level=messages.ERROR,
+            )

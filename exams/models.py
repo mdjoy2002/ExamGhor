@@ -411,6 +411,7 @@ class Submission(models.Model):
                 "text": question["text"],
                 "stimulus": question.get("stimulus"),
                 "image_url": question.get("image_url"),
+                "image_file": question.get("image_file"),
                 "options": question["options"],
                 "selected_letter": selected,
                 "selected_text": selected_text,
@@ -421,13 +422,74 @@ class Submission(models.Model):
         return review
 
 
+class ExamCodeRequest(models.Model):
+    STATUS_CHOICES = (
+        ("pending", "অপেক্ষমাণ"),
+        ("sent", "কোড পাঠানো হয়েছে"),
+    )
+
+    exam = models.ForeignKey(
+        Exam,
+        on_delete=models.CASCADE,
+        related_name="code_requests",
+        verbose_name="পরীক্ষা",
+    )
+    student_name = models.CharField("নাম", max_length=150)
+    student_email = models.EmailField("ইমেইল", max_length=254)
+    student_id = models.CharField("রোল/ID", max_length=100, blank=True)
+    status = models.CharField(
+        "অবস্থা", max_length=10, choices=STATUS_CHOICES, default="pending"
+    )
+    created_at = models.DateTimeField("অনুরোধের সময়", default=timezone.now, editable=False)
+    sent_at = models.DateTimeField("কোড পাঠানোর সময়", null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Exam Code অনুরোধ"
+        verbose_name_plural = "Exam Code অনুরোধসমূহ"
+
+    def __str__(self):
+        return f"{self.student_name} - {self.exam.title}"
+
+
+class SupportQuestion(models.Model):
+    STATUS_CHOICES = (
+        ("pending", "উত্তর অপেক্ষমাণ"),
+        ("replied", "উত্তর পাঠানো হয়েছে"),
+    )
+
+    student_name = models.CharField("নাম", max_length=150)
+    student_email = models.EmailField("ইমেইল", max_length=254)
+    question = models.TextField("প্রশ্ন", max_length=3000)
+    reply = models.TextField(
+        "উত্তর",
+        blank=True,
+        help_text="উত্তর লিখে Save করুন। তারপর তালিকা থেকে উত্তর পাঠানোর action চালান।",
+    )
+    status = models.CharField(
+        "অবস্থা", max_length=10, choices=STATUS_CHOICES, default="pending"
+    )
+    created_at = models.DateTimeField("প্রশ্নের সময়", default=timezone.now, editable=False)
+    replied_at = models.DateTimeField("উত্তর পাঠানোর সময়", null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "FAQ প্রশ্ন"
+        verbose_name_plural = "FAQ প্রশ্নসমূহ"
+
+    def __str__(self):
+        return f"{self.student_name} - {self.student_email}"
+
+
 def attach_question_images_for_submission(exam, questions):
     images = {
-        item.question_number: item.image.url
+        item.question_number: item.image
         for item in exam.images.all()
         if item.image
     }
     for question in questions:
         image_number = question.get("image_marker") or question["number"]
-        question["image_url"] = images.get(image_number)
+        image_file = images.get(image_number)
+        question["image_url"] = image_file.url if image_file else None
+        question["image_file"] = image_file
     return questions

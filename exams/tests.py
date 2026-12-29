@@ -1,9 +1,27 @@
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
 from django.test import override_settings
 from django.template.loader import render_to_string
 from django.core import mail
+from django.urls import reverse
+from PIL import Image
 
-from .models import Chapter, ClassSection, Exam, Subject, parse_questions, Submission
+from .models import (
+    Chapter,
+    ClassSection,
+    Exam,
+    ExamCodeRequest,
+    QuestionImage,
+    Subject,
+    SupportQuestion,
+    parse_questions,
+    Submission,
+)
 
 
 class QuestionParserTests(SimpleTestCase):
@@ -109,11 +127,48 @@ class ResultReviewTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["student@example.com"])
         self.assertIn("প্রাপ্ত নম্বর: 1/1", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
+        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        self.assertIn("History Code", mail.outbox[0].alternatives[0][0])
         submission = Submission.objects.get(exam=exam)
         self.assertIn(submission.history_code, mail.outbox[0].body)
         self.assertContains(response, "ফলাফল ও History Code পাঠানো হয়েছে")
+        self.assertContains(response, f'/history/?code={submission.history_code}')
 
-    def test_exam_page_has_optional_student_email_field(self):
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Exam Ghor <noreply@example.com>",
+    )
+    def test_result_email_has_branded_html_and_plain_text_versions(self):
+        exam = Exam.objects.create(
+            code="HTML01",
+            title="HTML ইমেইল",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        session = self.client.session
+        session["student_exam_id"] = exam.id
+        session.save()
+
+        self.client.post(
+            "/submit/",
+            {
+                "name": "শিক্ষার্থী",
+                "student_id": "101",
+                "student_email": "student@example.com",
+                "question_0": "ক",
+            },
+        )
+
+        email = mail.outbox[0]
+        self.assertIn("প্রাপ্ত নম্বর: 1/1", email.body)
+        self.assertEqual(email.alternatives[0][1], "text/html")
+        self.assertIn("email-shell", email.alternatives[0][0])
+        self.assertIn("আপনার প্রাপ্ত নম্বর", email.alternatives[0][0])
+
+    def test_exam_page_requires_student_email_for_result_delivery(self):
         exam = Exam.objects.create(
             code="EMAIL01",
             title="Email Field",
@@ -129,8 +184,8 @@ class ResultReviewTests(TestCase):
         response = self.client.get("/exam/")
 
         self.assertContains(response, 'name="student_email"')
-        self.assertContains(response, "ইমেইল")
-        self.assertContains(response, "ফলাফল ও History Code ইমেইলে পেতে চাইলে দিন।")
+        self.assertContains(response, 'required aria-required="true"')
+        self.assertContains(response, "ফলাফল ও History Code এই ইমেইলে পাঠানো হবে।")
 
     def test_exam_page_marks_name_and_student_id_required(self):
         exam = Exam.objects.create(
@@ -170,6 +225,27 @@ class ResultReviewTests(TestCase):
         )
 
         self.assertContains(response, "রোল / ID অবশ্যই দিতে হবে।")
+        self.assertEqual(Submission.objects.filter(exam=exam).count(), 0)
+
+    def test_submit_requires_student_email(self):
+        exam = Exam.objects.create(
+            code="MAILREQ1",
+            title="ইমেইল আবশ্যক",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        session = self.client.session
+        session["student_exam_id"] = exam.id
+        session.save()
+
+        response = self.client.post(
+            "/submit/",
+            {"name": "শিক্ষার্থী", "student_id": "101", "question_0": "ক"},
+        )
+
+        self.assertContains(response, "ফলাফল ও History Code ইমেইলে পেতে ইমেইল ঠিকানা লিখুন।")
         self.assertEqual(Submission.objects.filter(exam=exam).count(), 0)
 
     def test_exam_page_timer_uses_admin_duration(self):
@@ -373,6 +449,78 @@ class ResultReviewTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertIn(b"%PDF", response.content[:8])
 
+    def test_submission_pdf_embeds_uploaded_question_image(self):
+        exam = Exam.objects.create(
+            code="PDFIMG1",
+            title="PDF image",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        submission = Submission.objects.create(
+            exam=exam,
+            student_name="ছাত্র",
+            student_id="55",
+            answers={"0": "ক"},
+            score=1,
+            total=1,
+        )
+        image_buffer = BytesIO()
+        Image.new("RGB", (4, 4), color="red").save(image_buffer, format="PNG")
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                QuestionImage.objects.create(
+                    exam=exam,
+                    question_number=1,
+                    image=SimpleUploadedFile(
+                        "question.png",
+                        image_buffer.getvalue(),
+                        content_type="image/png",
+                    ),
+                )
+                response = self.client.get(
+                    f"/submission/{submission.id}/pdf/",
+                    {"code": submission.history_code},
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn(b"/Subtype /Image", response.content)
+
+    def test_pdf_template_includes_owl_and_brand_with_configured_watermark(self):
+        exam = Exam.objects.create(
+            code="MARK01",
+            title="Watermark Test",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        submission = Submission.objects.create(
+            exam=exam,
+            student_name="ছাত্র",
+            student_id="55",
+            answers={"0": "ক"},
+            score=1,
+            total=1,
+        )
+
+        html = render_to_string(
+            "submission_pdf.html",
+            {
+                "exam": exam,
+                "submission": submission,
+                "review": [],
+                "font_url": "file:///font.ttf",
+            },
+        )
+
+        self.assertIn('class="watermark-owl"', html)
+        self.assertIn(exam.pdf_watermark_text, html)
+        self.assertIn('class="watermark-brand">Exam Ghor</span>', html)
+
     def test_submission_pdf_preview_opens_inline(self):
         exam = Exam.objects.create(
             code="VIEW01",
@@ -412,6 +560,7 @@ class ResultReviewTests(TestCase):
         self.assertContains(response, "আইসিটি")
         self.assertContains(response, "তথ্য ও যোগাযোগ প্রযুক্তি")
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_result_shows_selected_and_correct_answers(self):
         exam = Exam.objects.create(
             code="RESULT1",
@@ -427,10 +576,349 @@ class ResultReviewTests(TestCase):
 
         response = self.client.post(
             "/submit/",
-            {"name": "শিক্ষার্থী", "student_id": "101", "question_0": "খ"},
+            {
+                "name": "শিক্ষার্থী",
+                "student_id": "101",
+                "student_email": "student@example.com",
+                "question_0": "খ",
+            },
         )
 
+        self.assertContains(response, "পরীক্ষার ফলাফল")
+        self.assertContains(response, "History Code")
         self.assertContains(response, "ভুল")
         self.assertContains(response, "রাজধানী")
         self.assertContains(response, "খ. বন্দর")
         self.assertContains(response, "ক. রাজধানী")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_submit_shows_result_and_history_code_when_email_fails(self):
+        exam = Exam.objects.create(
+            code="MAILFAIL",
+            title="ইমেইল ব্যর্থতা",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        session = self.client.session
+        session["student_exam_id"] = exam.id
+        session.save()
+
+        with self.assertLogs("exams.views", level="ERROR"):
+            with patch("exams.views.send_branded_email", side_effect=OSError("SMTP unavailable")):
+                response = self.client.post(
+                    "/submit/",
+                    {
+                        "name": "শিক্ষার্থী",
+                        "student_id": "101",
+                        "student_email": "student@example.com",
+                        "question_0": "ক",
+                    },
+                )
+
+        submission = Submission.objects.get(exam=exam)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "পরীক্ষার ফলাফল")
+        self.assertContains(response, "ইমেইল পাঠানো যায়নি")
+        self.assertContains(response, submission.history_code)
+
+
+class ExamCodeRequestTests(TestCase):
+    def create_exam(self, **kwargs):
+        defaults = {
+            "code": "ACCESS1",
+            "title": "অনুরোধের পরীক্ষা",
+            "duration": 10,
+            "questions_text": "১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            "answer_text": "১-ক",
+            "published": True,
+        }
+        defaults.update(kwargs)
+        return Exam.objects.create(**defaults)
+
+    def test_request_page_lists_published_exams_and_prefills_selected_exam(self):
+        published = self.create_exam()
+        self.create_exam(code="HIDDEN1", title="অপ্রকাশিত", published=False)
+
+        response = self.client.get("/request-code/", {"exam": published.pk})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "অনুরোধের পরীক্ষা")
+        self.assertNotContains(response, "অপ্রকাশিত")
+        self.assertContains(response, f'<option value="{published.pk}" selected')
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_code_request_is_saved_pending_without_sending_email(self):
+        exam = self.create_exam()
+
+        response = self.client.post(
+            "/request-code/",
+            {
+                "exam": exam.pk,
+                "student_name": "শিক্ষার্থী",
+                "student_email": "student@example.com",
+                "student_id": "101",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "অনুরোধটি জমা হয়েছে")
+        self.assertEqual(ExamCodeRequest.objects.count(), 1)
+        code_request = ExamCodeRequest.objects.get()
+        self.assertEqual(code_request.status, "pending")
+        self.assertEqual(code_request.exam, exam)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_saving_code_request_in_admin_sends_code_email(self):
+        exam = self.create_exam()
+        code_request = ExamCodeRequest.objects.create(
+            exam=exam,
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            student_id="101",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="codeadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            reverse("admin:exams_examcoderequest_change", args=[code_request.pk]),
+            {"_save": "Save"},
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "পরীক্ষার code ইমেইলে পাঠানো হয়েছে।")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["student@example.com"])
+        self.assertIn(exam.code, mail.outbox[0].body)
+        code_request.refresh_from_db()
+        self.assertEqual(code_request.status, "sent")
+        self.assertIsNotNone(code_request.sent_at)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Exam Ghor <noreply@example.com>",
+    )
+    def test_admin_approval_emails_requested_exam_code_and_marks_request_sent(self):
+        exam = self.create_exam()
+        code_request = ExamCodeRequest.objects.create(
+            exam=exam,
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            student_id="101",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="codeadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            "/admin/exams/examcoderequest/",
+            {
+                "action": "send_exam_codes",
+                "_selected_action": [str(code_request.pk)],
+                "index": "0",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["student@example.com"])
+        self.assertIn(exam.code, mail.outbox[0].body)
+        self.assertIn("পরীক্ষায় যোগ দিন", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
+        self.assertIn(exam.code, mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        code_request.refresh_from_db()
+        self.assertEqual(code_request.status, "sent")
+        self.assertIsNotNone(code_request.sent_at)
+
+        self.client.post(
+            "/admin/exams/examcoderequest/",
+            {
+                "action": "send_exam_codes",
+                "_selected_action": [str(code_request.pk)],
+                "index": "0",
+            },
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_failed_email_keeps_request_pending(self):
+        exam = self.create_exam()
+        code_request = ExamCodeRequest.objects.create(
+            exam=exam,
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="codeadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        with self.assertLogs("exams.admin", level="ERROR"):
+            with patch("exams.admin.send_branded_email", side_effect=OSError("SMTP unavailable")):
+                response = self.client.post(
+                    "/admin/exams/examcoderequest/",
+                    {
+                        "action": "send_exam_codes",
+                        "_selected_action": [str(code_request.pk)],
+                        "index": "0",
+                    },
+                    follow=True,
+                )
+
+        self.assertEqual(response.status_code, 200)
+        code_request.refresh_from_db()
+        self.assertEqual(code_request.status, "pending")
+        self.assertIsNone(code_request.sent_at)
+
+
+class GuidePageTests(TestCase):
+    def test_header_and_guide_page_explain_code_request_and_show_contact_links(self):
+        home_response = self.client.get("/")
+        self.assertContains(home_response, 'href="/guide/">ব্যবহারবিধি')
+        self.assertContains(home_response, 'href="/guide/?tab=faq">প্রশ্ন করুন')
+
+        response = self.client.get("/guide/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Exam Ghor ব্যবহারবিধি")
+        self.assertContains(response, "পরীক্ষার code চাই")
+        self.assertContains(response, "History Code")
+        self.assertContains(response, "Md. Imtiaz Sarder")
+        self.assertContains(response, "01736712955")
+        self.assertContains(response, 'href="tel:+8801736712955"')
+        self.assertContains(response, "https://wa.me/8801736712955")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_user_question_is_saved_pending_without_sending_email(self):
+        response = self.client.post(
+            "/guide/?tab=faq",
+            {
+                "student_name": "শিক্ষার্থী",
+                "student_email": "student@example.com",
+                "question": "পরীক্ষার সময় কতক্ষণ?",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "প্রশ্নটি জমা হয়েছে")
+        self.assertEqual(response.context["active_tab"], "faq")
+        question = SupportQuestion.objects.get()
+        self.assertEqual(question.question, "পরীক্ষার সময় কতক্ষণ?")
+        self.assertEqual(question.status, "pending")
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Exam Ghor <noreply@example.com>",
+    )
+    def test_admin_reply_action_emails_answer_and_marks_question_replied(self):
+        question = SupportQuestion.objects.create(
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            question="পরীক্ষার সময় কতক্ষণ?",
+            reply="পরীক্ষার নির্ধারিত সময় পরীক্ষা পাতায় দেখানো হবে।",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="faqadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            "/admin/exams/supportquestion/",
+            {
+                "action": "send_replies",
+                "_selected_action": [str(question.pk)],
+                "index": "0",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["student@example.com"])
+        self.assertIn(question.reply, mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
+        self.assertIn(question.reply, mail.outbox[0].alternatives[0][0])
+        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        question.refresh_from_db()
+        self.assertEqual(question.status, "replied")
+        self.assertIsNotNone(question.replied_at)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_admin_cannot_send_reply_without_saving_reply_text(self):
+        question = SupportQuestion.objects.create(
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            question="পরীক্ষার সময় কতক্ষণ?",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="faqadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            "/admin/exams/supportquestion/",
+            {
+                "action": "send_replies",
+                "_selected_action": [str(question.pk)],
+                "index": "0",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox, [])
+        question.refresh_from_db()
+        self.assertEqual(question.status, "pending")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_failed_admin_reply_email_keeps_question_pending(self):
+        question = SupportQuestion.objects.create(
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            question="পরীক্ষার সময় কতক্ষণ?",
+            reply="পরীক্ষার নির্ধারিত সময় পরীক্ষা পাতায় দেখানো হবে।",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="faqadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        with self.assertLogs("exams.admin", level="ERROR"):
+            with patch("exams.admin.send_branded_email", side_effect=OSError("SMTP unavailable")):
+                response = self.client.post(
+                    "/admin/exams/supportquestion/",
+                    {
+                        "action": "send_replies",
+                        "_selected_action": [str(question.pk)],
+                        "index": "0",
+                    },
+                    follow=True,
+                )
+
+        self.assertEqual(response.status_code, 200)
+        question.refresh_from_db()
+        self.assertEqual(question.status, "pending")
+        self.assertIsNone(question.replied_at)

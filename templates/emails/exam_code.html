@@ -1,0 +1,52 @@
+{% extends "emails/base.html" %}
+{% block email_content %}
+<p style="margin:0 0 10px;color:#1f2a6b;font-size:18px;line-height:1.7;">প্রিয় <strong>{{ name }}</strong>,</p>
+<p style="margin:0 0 22px;color:#4b5477;font-size:15px;line-height:1.8;">অভিনন্দন! আপনার অনুরোধ করা পরীক্ষার code প্রস্তুত। নিচের ticket-টি সংরক্ষণ করুন।</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;border:2px solid #1f2a6b;border-radius:18px;border-collapse:separate;">
+  <tr>
+    <td align="center" style="padding:14px 16px;background:#1f2a6b;border-radius:15px 15px 0 0;">
+      <div style="color:#ffbe0b;font-size:12px;font-weight:800;letter-spacing:2px;">★ &nbsp;EXAM TICKET&nbsp; ★</div>
+      <div style="margin-top:5px;color:#ffffff;font-size:18px;font-weight:800;line-height:1.5;">{{ exam_title }}</div>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" style="padding:22px 10px 20px;background:#fff8e1;border-radius:0 0 15px 15px;">
+      <div style="margin-bottom:10px;color:#6b728d;font-size:13px;font-weight:700;">আপনার Exam Code</div>
+      <div style="display:inline-block;max-width:100%;padding:12px 18px;background:#ffffff;border:2px dashed #e0a400;border-radius:12px;color:#1f2a6b;font-family:Consolas,'Courier New',monospace;font-size:28px;font-weight:800;letter-spacing:4px;word-break:break-all;">{{ code }}</div>
+      <div style="margin-top:10px;color:#8a8fa6;font-size:12px;">code-টি চেপে ধরে কপি করতে পারবেন</div>
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 12px;">
+  <tr>
+    <td align="center" bgcolor="#ffbe0b" style="border:2px solid #1f2a6b;border-bottom-width:6px;border-radius:14px;">
+      <a href="{{ join_url }}" style="display:inline-block;padding:14px 30px;color:#1f2a6b;font-size:17px;font-weight:800;text-decoration:none;">পরীক্ষায় যোগ দিন &nbsp;→</a>
+    </td>
+  </tr>
+</table>
+<p style="margin:0 0 26px;text-align:center;color:#7a829c;font-size:12px;line-height:1.7;word-break:break-all;">
+  বোতাম কাজ না করলে এই link খুলুন:<br><a href="{{ join_url }}" style="color:#00806f;">{{ join_url }}</a>
+</p>
+
+<div style="margin:0 0 12px;color:#1f2a6b;font-size:16px;font-weight:800;">যেভাবে পরীক্ষা দেবেন</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
+  <tr>
+    <td width="42" valign="top" style="padding-bottom:12px;"><div style="width:30px;height:30px;border-radius:50%;background:#1f2a6b;color:#ffffff;text-align:center;line-height:30px;font-weight:800;">১</div></td>
+    <td valign="top" style="padding:3px 0 12px;color:#4b5477;font-size:14px;line-height:1.7;">“পরীক্ষায় যোগ দিন” বোতামে চাপুন।</td>
+  </tr>
+  <tr>
+    <td width="42" valign="top" style="padding-bottom:12px;"><div style="width:30px;height:30px;border-radius:50%;background:#00806f;color:#ffffff;text-align:center;line-height:30px;font-weight:800;">২</div></td>
+    <td valign="top" style="padding:3px 0 12px;color:#4b5477;font-size:14px;line-height:1.7;">উপরের Exam Code লিখে পরীক্ষা খুলুন।</td>
+  </tr>
+  <tr>
+    <td width="42" valign="top"><div style="width:30px;height:30px;border-radius:50%;background:#ff5d4d;color:#ffffff;text-align:center;line-height:30px;font-weight:800;">৩</div></td>
+    <td valign="top" style="padding-top:3px;color:#4b5477;font-size:14px;line-height:1.7;">নাম ও রোল/ID দিয়ে পরীক্ষা শুরু করুন।</td>
+  </tr>
+</table>
+
+<div style="padding:13px 16px;background:#fdf0ee;border-left:4px solid #ff5d4d;border-radius:8px;color:#8a2e22;font-size:13px;line-height:1.7;">
+  🔒 এই code শুধু আপনার জন্য পাঠানো হয়েছে। অন্যদের সঙ্গে শেয়ার করবেন না।
+</div>
+{% endblock %}
