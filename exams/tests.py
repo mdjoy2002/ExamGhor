@@ -827,6 +827,72 @@ class GuidePageTests(TestCase):
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
         DEFAULT_FROM_EMAIL="Exam Ghor <noreply@example.com>",
     )
+    def test_admin_saving_faq_reply_emails_answer_and_marks_question_replied(self):
+        question = SupportQuestion.objects.create(
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            question="পরীক্ষার সময় কতক্ষণ?",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="faqsaveadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+        reply = "পরীক্ষার নির্ধারিত সময় পরীক্ষা পাতায় দেখানো হবে।"
+
+        response = self.client.post(
+            reverse("admin:exams_supportquestion_change", args=[question.pk]),
+            {"reply": reply, "_save": "Save"},
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "উত্তরের ইমেইল পাঠানো হয়েছে।")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["student@example.com"])
+        self.assertIn(reply, mail.outbox[0].body)
+        self.assertIn('src="http://testserver/static/owl.gif"', mail.outbox[0].alternatives[0][0])
+        question.refresh_from_db()
+        self.assertEqual(question.reply, reply)
+        self.assertEqual(question.status, "replied")
+        self.assertIsNotNone(question.replied_at)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_failed_faq_reply_on_save_keeps_question_pending(self):
+        question = SupportQuestion.objects.create(
+            student_name="শিক্ষার্থী",
+            student_email="student@example.com",
+            question="পরীক্ষার সময় কতক্ষণ?",
+        )
+        admin_user = get_user_model().objects.create_superuser(
+            username="faqsaveadmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+        reply = "পরীক্ষার নির্ধারিত সময় পরীক্ষা পাতায় দেখানো হবে।"
+
+        with self.assertLogs("exams.admin", level="ERROR"):
+            with patch("exams.admin.send_branded_email", side_effect=OSError("SMTP unavailable")):
+                response = self.client.post(
+                    reverse("admin:exams_supportquestion_change", args=[question.pk]),
+                    {"reply": reply, "_save": "Save"},
+                    follow=True,
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ইমেইল পাঠানো যায়নি")
+        self.assertContains(response, "OSError")
+        question.refresh_from_db()
+        self.assertEqual(question.reply, reply)
+        self.assertEqual(question.status, "pending")
+        self.assertIsNone(question.replied_at)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Exam Ghor <noreply@example.com>",
+    )
     def test_admin_reply_action_emails_answer_and_marks_question_replied(self):
         question = SupportQuestion.objects.create(
             student_name="শিক্ষার্থী",
