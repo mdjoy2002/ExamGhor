@@ -1,16 +1,19 @@
+from datetime import timedelta
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.test import override_settings
 from django.template.loader import render_to_string
 from django.core import mail
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
+from .context_processors import visitor_stats
 from .models import (
     Chapter,
     ClassSection,
@@ -21,6 +24,7 @@ from .models import (
     SupportQuestion,
     parse_questions,
     Submission,
+    VisitorVisit,
 )
 
 
@@ -270,6 +274,91 @@ class ChapterAdminTests(TestCase):
             reverse("admin:exams_chapter_change", args=[chapter.pk])
         )
         self.assertNotContains(change_page, 'name="apply_to_all_matching_classes"')
+
+
+class VisitorAnalyticsTests(TestCase):
+    def test_public_page_tracks_unique_ip_and_ignores_admin_requests(self):
+        visitor_ip = "203.0.113.12"
+
+        response = self.client.get("/", REMOTE_ADDR=visitor_ip)
+        self.assertContains(response, "Users Today")
+        self.assertEqual(
+            VisitorVisit.objects.filter(ip_address=visitor_ip).count(),
+            1,
+        )
+
+        response = self.client.get("/guide/", REMOTE_ADDR=visitor_ip)
+        self.assertContains(response, "Users Today</span><strong>1</strong>")
+        self.client.get("/admin/login/", REMOTE_ADDR=visitor_ip)
+        self.assertEqual(
+            VisitorVisit.objects.filter(ip_address=visitor_ip).count(),
+            1,
+        )
+
+    def test_stats_count_unique_ips_for_each_period_and_online_window(self):
+        today = timezone.localdate()
+        now = timezone.now()
+        yesterday = today - timedelta(days=1)
+        VisitorVisit.objects.create(
+            ip_address="203.0.113.21",
+            visited_on=today,
+            last_seen=now,
+        )
+        VisitorVisit.objects.create(
+            ip_address="203.0.113.22",
+            visited_on=today,
+            last_seen=now,
+        )
+        VisitorVisit.objects.create(
+            ip_address="203.0.113.21",
+            visited_on=yesterday,
+            last_seen=now - timedelta(minutes=10),
+        )
+        VisitorVisit.objects.create(
+            ip_address="203.0.113.23",
+            visited_on=today - timedelta(days=365),
+            last_seen=now - timedelta(days=365),
+        )
+
+        stats = visitor_stats(RequestFactory().get("/"))["visitor_stats"]
+
+        self.assertEqual(stats["today"], 2)
+        self.assertEqual(stats["yesterday"], 1)
+        self.assertEqual(stats["month"], 2)
+        self.assertEqual(stats["year"], 2)
+        self.assertEqual(stats["total"], 3)
+        self.assertEqual(stats["online"], 2)
+
+    @override_settings(VISITOR_TRUST_X_FORWARDED_FOR=True)
+    def test_trusted_proxy_header_provides_the_client_ip(self):
+        forwarded_ip = "203.0.113.31"
+        self.client.get(
+            "/",
+            REMOTE_ADDR="10.0.0.2",
+            HTTP_X_FORWARDED_FOR=f"{forwarded_ip}, 10.0.0.2",
+        )
+
+        self.assertTrue(
+            VisitorVisit.objects.filter(ip_address=forwarded_ip).exists()
+        )
+        self.assertFalse(VisitorVisit.objects.filter(ip_address="10.0.0.2").exists())
+
+    def test_staff_can_view_ip_logs_but_cannot_change_them(self):
+        visitor = VisitorVisit.objects.create(ip_address="203.0.113.41")
+        admin_user = get_user_model().objects.create_superuser(
+            username="visitoradmin",
+            email="admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse("admin:exams_visitorvisit_changelist"))
+
+        self.assertContains(response, visitor.ip_address)
+        change_response = self.client.post(
+            reverse("admin:exams_visitorvisit_change", args=[visitor.pk])
+        )
+        self.assertEqual(change_response.status_code, 403)
 
 
 class ResultReviewTests(TestCase):

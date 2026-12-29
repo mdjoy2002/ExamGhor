@@ -24,6 +24,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "exams.middleware.VisitorTrackingMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -41,6 +42,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "exams.context_processors.visitor_stats",
             ],
         },
     },
@@ -99,3 +101,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+VISITOR_LOG_RETENTION_DAYS = int(
+    os.environ.get("DJANGO_VISITOR_LOG_RETENTION_DAYS", "0")
+)
+VISITOR_ONLINE_MINUTES = int(os.environ.get("DJANGO_VISITOR_ONLINE_MINUTES", "5"))
+VISITOR_TRUST_X_FORWARDED_FOR = (
+    os.environ.get("DJANGO_TRUST_X_FORWARDED_FOR", "0") == "1"
+)
+
+if VISITOR_LOG_RETENTION_DAYS < 0:
+    raise ValueError("DJANGO_VISITOR_LOG_RETENTION_DAYS cannot be negative.")
+if VISITOR_ONLINE_MINUTES < 1:
+    raise ValueError("DJANGO_VISITOR_ONLINE_MINUTES must be at least 1.")

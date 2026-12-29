@@ -151,6 +151,31 @@ class ClassSection(models.Model):
         return self.name
 
 
+class VisitorVisit(models.Model):
+    ip_address = models.GenericIPAddressField("IP address")
+    visited_on = models.DateField("তারিখ", default=timezone.localdate)
+    first_seen = models.DateTimeField("প্রথম দেখা", auto_now_add=True)
+    last_seen = models.DateTimeField("সর্বশেষ দেখা", default=timezone.now)
+
+    class Meta:
+        ordering = ["-last_seen"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("ip_address", "visited_on"),
+                name="unique_visitor_ip_per_day",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("visited_on",), name="visitor_date_idx"),
+            models.Index(fields=("last_seen",), name="visitor_last_seen_idx"),
+        ]
+        verbose_name = "দর্শনার্থীর IP লগ"
+        verbose_name_plural = "দর্শনার্থীদের IP লগ"
+
+    def __str__(self):
+        return f"{self.ip_address} ({self.visited_on})"
+
+
 class Subject(models.Model):
     class_section = models.ForeignKey(
         ClassSection,

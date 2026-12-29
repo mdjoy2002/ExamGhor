@@ -29,6 +29,12 @@ Admin panel-এর **বিষয়সমূহ → বিষয় যোগ �
 
 Admin panel-এর **চ্যাপ্টারসমূহ → চ্যাপ্টার যোগ করুন** থেকে একটি বিষয় বেছে নিয়ে **সব শ্রেণির একই বিষয়ের অধীনে যোগ করুন** checkbox নির্বাচন করলে, যেসব শ্রেণিতে ওই একই নামের বিষয় আছে সেখানে chapter যোগ হবে। আগে থেকে থাকা chapter duplicate হবে না।
 
+## Visitor stats ও IP log
+
+Footer-এ Today, Yesterday, Month, Year, Total এবং Online-এর unique-IP summary দেখায়। Tracking চালুর পরের request থেকেই count শুরু হয়; আগের traffic-এর তথ্য backfill করা যাবে না। IP তালিকা Django Admin-এর **দর্শনার্থীদের IP লগ** থেকে দেখা যাবে; এটি public page-এ দেখানো হয় না।
+
+Default-এ IP লগ অনির্দিষ্টকাল রাখা হয় (`DJANGO_VISITOR_LOG_RETENTION_DAYS=0`), তাই exact lifetime unique-IP count পাওয়া যায়। সীমিত রাখতে positive দিনের সংখ্যা দিন। Online সময় `DJANGO_VISITOR_ONLINE_MINUTES` দিয়ে বদলানো যায় (default 5)। Reverse proxy client IP-এর বদলে proxy IP দিলে এবং proxy `X-Forwarded-For` নিরাপদভাবে normalize করলে তবেই `DJANGO_TRUST_X_FORWARDED_FOR=1` দিন; অন্যথায় default `0` রাখুন।
+
 ## FAQ প্রশ্নের উত্তর
 
 শিক্ষার্থী header-এর **প্রশ্ন করুন** লিংক বা ব্যবহারবিধির FAQ অংশ থেকে নাম, ইমেইল ও প্রশ্ন পাঠাতে পারবে। Admin panel-এর **FAQ প্রশ্নসমূহ** থেকে প্রশ্ন খুলে উত্তর লিখে Save করুন। এরপর তালিকায় ফিরে প্রশ্নটি নির্বাচন করে **নির্বাচিত প্রশ্নের উত্তর ইমেইলে পাঠিয়ে সম্পন্ন করুন** action চালালে উত্তর ইমেইলে যাবে। ইমেইল পাঠানো সফল না হলে প্রশ্নটি pending থাকবে। একই অনুরোধে একবারই উত্তর পাঠানো যায়; পরের প্রশ্নের জন্য শিক্ষার্থী নতুন অনুরোধ পাঠাবে।

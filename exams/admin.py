@@ -18,6 +18,7 @@ from .models import (
     Subject,
     SupportQuestion,
     Submission,
+    VisitorVisit,
 )
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,25 @@ class ChapterAdmin(admin.ModelAdmin):
             ],
             ignore_conflicts=True,
         )
+
+
+@admin.register(VisitorVisit)
+class VisitorVisitAdmin(admin.ModelAdmin):
+    list_display = ("ip_address", "visited_on", "first_seen", "last_seen")
+    list_filter = ("visited_on",)
+    search_fields = ("ip_address",)
+    date_hierarchy = "visited_on"
+    ordering = ("-last_seen",)
+    list_display_links = None
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class QuestionImageInline(admin.TabularInline):
