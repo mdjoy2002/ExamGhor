@@ -29,6 +29,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
+    BalancedColumns,
     Image as ReportLabImage,
     Paragraph,
     SimpleDocTemplate,
@@ -227,8 +228,9 @@ def _reportlab_submission_pdf(submission, review, font_path):
     ]))
     story.extend([Spacer(1, 2 * mm), student_table, Spacer(1, 4 * mm)])
 
+    question_flowables = []
     for item in review:
-        story.append(Paragraph(
+        question_flowables.append(Paragraph(
             f"<b>{safe_text(item['number'])}. {safe_text(item['text'])}</b>",
             question_style,
         ))
@@ -238,7 +240,7 @@ def _reportlab_submission_pdf(submission, review, font_path):
             stimulus_lines = stimulus.get("body", [])
             if stimulus_lines:
                 stimulus_text += "<br/>" + "<br/>".join(safe_text(line) for line in stimulus_lines)
-            story.append(Paragraph(stimulus_text, body_style))
+            question_flowables.append(Paragraph(stimulus_text, body_style))
 
         image_file = item.get("image_file")
         if image_file:
@@ -250,7 +252,7 @@ def _reportlab_submission_pdf(submission, review, font_path):
                     kind="bound",
                 )
             image.hAlign = "CENTER"
-            story.append(image)
+            question_flowables.append(image)
 
         option_paragraphs = [
             Paragraph(f"{safe_text(option['letter'])}. {safe_text(option['text'])}", option_style)
@@ -264,9 +266,11 @@ def _reportlab_submission_pdf(submission, review, font_path):
                     row.append("")
                 option_rows.append(row)
             if option_rows:
-                story.append(Table(option_rows, colWidths=[document.width / 2] * 2))
+                question_flowables.append(
+                    Table(option_rows, colWidths=[document.width / 2] * 2)
+                )
         else:
-            story.extend(option_paragraphs)
+            question_flowables.extend(option_paragraphs)
 
         correct_answer = f"{item.get('correct_letter')}. {item.get('correct_text')}"
         selected_letter = item.get("selected_letter")
@@ -274,10 +278,19 @@ def _reportlab_submission_pdf(submission, review, font_path):
             f"{selected_letter}. {item.get('selected_text')}"
             if selected_letter else "উত্তর দেননি"
         )
-        story.append(Paragraph(
+        question_flowables.append(Paragraph(
             f"<b>সঠিক উত্তর:</b> {safe_text(correct_answer)} &nbsp; "
             f"<b>আপনার উত্তর:</b> {safe_text(selected_answer)}",
             answer_style,
+        ))
+
+    if question_flowables:
+        story.append(BalancedColumns(
+            question_flowables,
+            nCols=int(exam.pdf_columns),
+            innerPadding=12,
+            vLinesStrokeColor=colors.HexColor("#bbbbbb"),
+            vLinesStrokeWidth=0.35,
         ))
 
     document.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
