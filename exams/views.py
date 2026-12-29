@@ -21,9 +21,19 @@ import tempfile
 import os
 import unicodedata
 from pathlib import Path
-from playwright.sync_api import Error as PlaywrightError, sync_playwright
+try:
+    from playwright.sync_api import Error as PlaywrightError, sync_playwright
+except ImportError:
+    PlaywrightError = Exception
+    sync_playwright = None
+
+try:
+    from weasyprint import HTML as WeasyHTML
+except Exception:
+    WeasyHTML = None
+
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
@@ -31,6 +41,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     BalancedColumns,
     Image as ReportLabImage,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -68,6 +79,45 @@ def _pdf_student_filename(name):
     return "".join(safe_characters).strip("-_") or "student"
 
 
+def _draw_pdf_owl(page_canvas, x, y, size):
+    scale = size / 200
+
+    def point(svg_x, svg_y):
+        return x + svg_x * scale, y + (190 - svg_y) * scale
+
+    def ellipse(center_x, center_y, radius_x, radius_y, color):
+        page_canvas.setFillColor(colors.HexColor(color))
+        page_canvas.ellipse(
+            x + (center_x - radius_x) * scale,
+            y + (190 - center_y - radius_y) * scale,
+            x + (center_x + radius_x) * scale,
+            y + (190 - center_y + radius_y) * scale,
+            stroke=0,
+            fill=1,
+        )
+
+    def triangle(points, color):
+        path = page_canvas.beginPath()
+        path.moveTo(*point(*points[0]))
+        for svg_x, svg_y in points[1:]:
+            path.lineTo(*point(svg_x, svg_y))
+        path.close()
+        page_canvas.setFillColor(colors.HexColor(color))
+        page_canvas.drawPath(path, stroke=0, fill=1)
+
+    triangle([(50, 55), (45, 15), (85, 40)], "#ff8a3d")
+    triangle([(150, 55), (155, 15), (115, 40)], "#ff8a3d")
+    ellipse(100, 108, 68, 76, "#ff8a3d")
+    ellipse(100, 140, 40, 36, "#fff0c9")
+    ellipse(76, 88, 25, 25, "#ffffff")
+    ellipse(124, 88, 25, 25, "#ffffff")
+    ellipse(78, 90, 11, 11, "#1f2a6b")
+    ellipse(122, 90, 11, 11, "#1f2a6b")
+    triangle([(90, 108), (110, 108), (100, 124)], "#ffbe0b")
+    ellipse(42, 128, 22, 40, "#e56a22")
+    ellipse(158, 128, 22, 40, "#e56a22")
+
+
 def _reportlab_submission_pdf(submission, review, font_path):
     font_name = "ExamGhorKalpurush"
     if font_name not in pdfmetrics.getRegisteredFontNames():
@@ -90,45 +140,67 @@ def _reportlab_submission_pdf(submission, review, font_path):
         pagesize=A4,
         rightMargin=15 * mm,
         leftMargin=15 * mm,
-        topMargin=22 * mm,
-        bottomMargin=18 * mm,
+        topMargin=8 * mm if exam.pdf_header_first_page_only else 44 * mm,
+        bottomMargin=14 * mm,
         title=exam.title,
         author="Exam Ghor",
     )
-    brand_style = ParagraphStyle(
-        "ExamGhorBrand",
+    institution_style = ParagraphStyle(
+        "ExamGhorInstitution",
         fontName=font_name,
-        fontSize=15,
-        leading=19,
+        fontSize=11,
+        leading=14,
         alignment=TA_CENTER,
-        textColor=colors.HexColor("#1f2a6b"),
-        spaceAfter=2 * mm,
+        spaceAfter=0,
         shaping=True,
     )
     title_style = ParagraphStyle(
         "ExamGhorTitle",
         fontName=font_name,
-        fontSize=12,
+        fontSize=13,
         leading=16,
         alignment=TA_CENTER,
-        spaceAfter=2 * mm,
+        spaceAfter=0,
         shaping=True,
     )
     body_style = ParagraphStyle(
         "ExamGhorBody",
         fontName=font_name,
-        fontSize=9,
-        leading=13,
+        fontSize=exam.pdf_font_size,
+        leading=exam.pdf_font_size * 1.3,
         spaceAfter=1 * mm,
         shaping=True,
+    )
+    metadata_style = ParagraphStyle(
+        "ExamGhorMetadata",
+        parent=body_style,
+        fontSize=8,
+        leading=10,
+        alignment=TA_CENTER,
+    )
+    student_style = ParagraphStyle(
+        "ExamGhorStudent",
+        parent=body_style,
+        fontSize=8,
+        leading=10,
+        spaceAfter=0,
+    )
+    student_center_style = ParagraphStyle(
+        "ExamGhorStudentCenter",
+        parent=student_style,
+        alignment=TA_CENTER,
+    )
+    student_right_style = ParagraphStyle(
+        "ExamGhorStudentRight",
+        parent=student_style,
+        alignment=TA_RIGHT,
     )
     question_style = ParagraphStyle(
         "ExamGhorQuestion",
         parent=body_style,
-        fontSize=10,
-        leading=14,
         textColor=colors.HexColor("#1f2a6b"),
-        spaceBefore=2 * mm,
+        spaceBefore=0,
+        spaceAfter=1 * mm,
     )
     option_style = ParagraphStyle(
         "ExamGhorOption",
@@ -142,6 +214,13 @@ def _reportlab_submission_pdf(submission, review, font_path):
         spaceBefore=1 * mm,
         spaceAfter=2 * mm,
     )
+    stimulus_style = ParagraphStyle(
+        "ExamGhorStimulus",
+        parent=body_style,
+        fontSize=8,
+        leading=10,
+        spaceAfter=0,
+    )
     footer_style = ParagraphStyle(
         "ExamGhorFooter",
         parent=body_style,
@@ -152,41 +231,22 @@ def _reportlab_submission_pdf(submission, review, font_path):
     )
     watermark_style = ParagraphStyle(
         "ExamGhorWatermark",
-        parent=brand_style,
-        fontSize=30,
-        leading=36,
-        textColor=colors.HexColor("#e6e8f0"),
+        parent=body_style,
+        fontSize=13,
+        leading=16,
+        textColor=colors.HexColor("#37416e"),
         spaceAfter=0,
     )
 
-    def draw_page(page_canvas, doc):
-        page_canvas.saveState()
-        if exam.pdf_watermark_enabled:
-            page_canvas.saveState()
-            page_canvas.translate(A4[0] / 2, A4[1] / 2)
-            page_canvas.rotate(35)
-            watermark = Paragraph(safe_text(exam.pdf_watermark_text), watermark_style)
-            watermark_width, _ = watermark.wrap(A4[0] * 0.9, A4[1] * 0.2)
-            watermark.drawOn(page_canvas, -watermark_width / 2, 0)
-            page_canvas.restoreState()
-        footer = Paragraph(
-            safe_text(f"{exam.pdf_footer_text} | History Code: {submission.history_code}"),
-            footer_style,
-        )
-        footer.wrap(doc.width - 15 * mm, 10 * mm)
-        footer.drawOn(page_canvas, doc.leftMargin, 7 * mm)
-        page_canvas.setFillColor(colors.HexColor("#666666"))
-        page_canvas.setFont(font_name, 8)
-        page_canvas.drawRightString(A4[0] - doc.rightMargin, 9 * mm, f"Page {doc.page}")
-        page_canvas.restoreState()
-
-    story = [
-        Paragraph("Exam Ghor", brand_style),
-        Paragraph(safe_text(exam.title), title_style),
-    ]
-    metadata = []
+    header_rows = []
     if exam.institution:
-        metadata.append(safe_text(exam.institution))
+        header_rows.append([
+            Paragraph(f"<b>{safe_text(exam.institution)}</b>", institution_style)
+        ])
+    header_rows.append([
+        Paragraph(f"<b>{safe_text(exam.title)}</b>", title_style)
+    ])
+    metadata = []
     if exam.class_section:
         metadata.append(f"শ্রেণি: {safe_text(exam.class_section.name)}")
     elif exam.class_name:
@@ -200,59 +260,129 @@ def _reportlab_submission_pdf(submission, review, font_path):
         metadata.append(f"পূর্ণমান: {safe_text(exam.full_marks)}")
     if exam.exam_date:
         metadata.append(f"তারিখ: {safe_text(exam.exam_date)}")
-    if metadata:
-        story.append(Paragraph(" | ".join(metadata), body_style))
+    header_rows.append([Paragraph(" | ".join(metadata), metadata_style)])
     if exam.instruction:
-        story.append(Paragraph(f"<b>{safe_text(exam.instruction)}</b>", body_style))
+        header_rows.append([
+            Paragraph(f"<b>{safe_text(exam.instruction)}</b>", metadata_style)
+        ])
 
-    student_rows = [
-        [Paragraph("<b>নাম:</b>", body_style), Paragraph(safe_text(submission.student_name), body_style)],
-        [Paragraph("<b>স্কোর:</b>", body_style), Paragraph(
-            f"{safe_text(submission.score)}/{safe_text(submission.total)}", body_style
-        )],
+    header_content_width = document.width - 8 * mm
+    student_cells = [
+        Paragraph(f"নাম: {safe_text(submission.student_name)}", student_style),
+        Paragraph(
+            f"রোল/ID: {safe_text(submission.student_id)}" if submission.student_id else "",
+            student_center_style,
+        ),
+        Paragraph(
+            f"স্কোর: {safe_text(submission.score)}/{safe_text(submission.total)}",
+            student_right_style,
+        ),
     ]
-    if submission.student_id:
-        student_rows.insert(
-            1,
-            [Paragraph("<b>রোল/ID:</b>", body_style), Paragraph(safe_text(submission.student_id), body_style)],
-        )
-    student_table = Table(student_rows, colWidths=[30 * mm, document.width - 30 * mm])
+    student_table = Table(
+        [student_cells],
+        colWidths=[header_content_width / 3] * 3,
+    )
     student_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f1f5f2")),
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#c8d3cc")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
-    story.extend([Spacer(1, 2 * mm), student_table, Spacer(1, 4 * mm)])
+    header_rows.append([student_table])
+    header_table = Table(header_rows, colWidths=[document.width])
+    header_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#222222")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4 * mm),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4 * mm),
+        ("TOPPADDING", (0, 0), (-1, -1), 1 * mm),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1 * mm),
+    ]))
 
+    def draw_page(page_canvas, doc):
+        page_canvas.saveState()
+        if exam.pdf_watermark_enabled:
+            page_canvas.saveState()
+            page_canvas.translate(A4[0] / 2, A4[1] * 0.55)
+            page_canvas.rotate(30)
+            page_canvas.setFillAlpha(0.16)
+            owl_size = 22 * mm
+            watermark = Paragraph(
+                f"{safe_text(exam.pdf_watermark_text)} &nbsp; | &nbsp; <b>Exam Ghor</b>",
+                watermark_style,
+            )
+            watermark_width, watermark_height = watermark.wrap(A4[0] * 0.84, 25 * mm)
+            watermark_left = -(owl_size + 4 * mm + watermark_width) / 2
+            _draw_pdf_owl(page_canvas, watermark_left, -owl_size / 2, owl_size)
+            watermark.drawOn(
+                page_canvas,
+                watermark_left + owl_size + 4 * mm,
+                -watermark_height / 2,
+            )
+            page_canvas.restoreState()
+        if not exam.pdf_header_first_page_only:
+            _, header_height = header_table.wrap(doc.width, doc.topMargin - 8 * mm)
+            header_table.drawOn(
+                page_canvas,
+                doc.leftMargin,
+                A4[1] - 8 * mm - header_height,
+            )
+        footer = Paragraph(safe_text(exam.pdf_footer_text), footer_style)
+        footer.wrap(doc.width - 15 * mm, 10 * mm)
+        footer.drawOn(page_canvas, doc.leftMargin, 7 * mm)
+        page_canvas.setFillColor(colors.HexColor("#666666"))
+        page_canvas.setFont(font_name, 8)
+        page_canvas.drawRightString(A4[0] - doc.rightMargin, 9 * mm, f"Page {doc.page}")
+        page_canvas.restoreState()
+
+    story = (
+        [header_table, Spacer(1, 2 * mm)]
+        if exam.pdf_header_first_page_only else []
+    )
+
+    n_columns = int(exam.pdf_columns)
+    column_gap = 4 * mm
+    column_width = (
+        document.width - column_gap * (n_columns - 1) - 12
+    ) / n_columns
     question_flowables = []
     for item in review:
-        question_flowables.append(Paragraph(
+        question_parts = [Paragraph(
             f"<b>{safe_text(item['number'])}. {safe_text(item['text'])}</b>",
             question_style,
-        ))
+        )]
         stimulus = item.get("stimulus")
         if stimulus:
             stimulus_text = safe_text(stimulus.get("head", ""))
             stimulus_lines = stimulus.get("body", [])
             if stimulus_lines:
                 stimulus_text += "<br/>" + "<br/>".join(safe_text(line) for line in stimulus_lines)
-            question_flowables.append(Paragraph(stimulus_text, body_style))
+            stimulus_table = Table(
+                [[Paragraph(stimulus_text, stimulus_style)]],
+                colWidths=[column_width],
+            )
+            stimulus_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f1f5f2")),
+                ("LINEBEFORE", (0, 0), (0, -1), 3, colors.HexColor("#176b49")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 1.5 * mm),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 1.5 * mm),
+                ("TOPPADDING", (0, 0), (-1, -1), 1.5 * mm),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5 * mm),
+            ]))
+            question_parts.append(stimulus_table)
 
         image_file = item.get("image_file")
         if image_file:
             with image_file.open("rb") as source:
                 image = ReportLabImage(
                     BytesIO(source.read()),
-                    width=document.width,
+                    width=column_width,
                     height=38 * mm,
                     kind="bound",
                 )
             image.hAlign = "CENTER"
-            question_flowables.append(image)
+            question_parts.append(image)
 
         option_paragraphs = [
             Paragraph(f"{safe_text(option['letter'])}. {safe_text(option['text'])}", option_style)
@@ -266,29 +396,27 @@ def _reportlab_submission_pdf(submission, review, font_path):
                     row.append("")
                 option_rows.append(row)
             if option_rows:
-                question_flowables.append(
-                    Table(option_rows, colWidths=[document.width / 2] * 2)
+                question_parts.append(
+                    Table(option_rows, colWidths=[column_width / 2] * 2)
                 )
         else:
-            question_flowables.extend(option_paragraphs)
+            question_parts.extend(option_paragraphs)
 
         correct_answer = f"{item.get('correct_letter')}. {item.get('correct_text')}"
-        selected_letter = item.get("selected_letter")
-        selected_answer = (
-            f"{selected_letter}. {item.get('selected_text')}"
-            if selected_letter else "উত্তর দেননি"
-        )
-        question_flowables.append(Paragraph(
-            f"<b>সঠিক উত্তর:</b> {safe_text(correct_answer)} &nbsp; "
-            f"<b>আপনার উত্তর:</b> {safe_text(selected_answer)}",
+        question_parts.append(Paragraph(
+            f"<b>সঠিক উত্তর:</b> {safe_text(correct_answer)}",
             answer_style,
         ))
+        if exam.pdf_compact_layout:
+            question_flowables.extend(question_parts)
+        else:
+            question_flowables.append(KeepTogether(question_parts))
 
     if question_flowables:
         story.append(BalancedColumns(
             question_flowables,
-            nCols=int(exam.pdf_columns),
-            innerPadding=12,
+            nCols=n_columns,
+            innerPadding=column_gap,
             vLinesStrokeColor=colors.HexColor("#bbbbbb"),
             vLinesStrokeWidth=0.35,
         ))
@@ -548,7 +676,7 @@ def history(request):
     if code:
         submissions = Submission.objects.filter(history_code=code).select_related("exam").order_by("-submitted_at")
         if not submissions:
-            error = "এই History Code দিয়ে কোনো পরীক্ষা পাওয়া যায়নি।"
+            error = "এই History Code দিয়ে কোনো পরীক্ষা পাওয়া যায়নি।"
         submissions = [
             {"submission": submission, "review": submission.get_review()}
             for submission in submissions
@@ -589,49 +717,90 @@ def submission_pdf(request, submission_id):
         "font_url": font_path.resolve().as_uri(),
     })
 
-    with tempfile.TemporaryDirectory(prefix="exam-pdf-") as temp_dir:
-        html_path = os.path.join(temp_dir, "exam.html")
-        pdf_path = os.path.join(temp_dir, "exam.pdf")
-        with open(html_path, "w", encoding="utf-8") as html_file:
-            html_file.write(html)
-
-        candidates = [
-            shutil.which("msedge"),
-            shutil.which("msedge.exe"),
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        ]
-        edge = next((path for path in candidates if path and os.path.exists(path)), None)
-
+    # 1) Local PC / Edge / Playwright (same-to-same Chromium PDF)
+    if sync_playwright is not None:
         try:
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(
-                    headless=True,
-                    executable_path=edge,
-                    args=["--no-sandbox", "--disable-gpu"],
-                )
-                try:
-                    page = browser.new_page(viewport={"width": 794, "height": 1123})
-                    page.goto(Path(html_path).as_uri(), wait_until="networkidle", timeout=60000)
-                    page.emulate_media(media="print")
-                    page.pdf(
-                        path=pdf_path,
-                        format="A4",
-                        print_background=True,
-                        prefer_css_page_size=True,
-                        display_header_footer=False,
-                        margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
+            with tempfile.TemporaryDirectory(prefix="exam-pdf-") as temp_dir:
+                html_path = os.path.join(temp_dir, "exam.html")
+                pdf_path = os.path.join(temp_dir, "exam.pdf")
+                with open(html_path, "w", encoding="utf-8") as html_file:
+                    html_file.write(html)
+
+                candidates = [
+                    shutil.which("msedge"),
+                    shutil.which("msedge.exe"),
+                    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                ]
+                edge = next((path for path in candidates if path and os.path.exists(path)), None)
+
+                with sync_playwright() as playwright:
+                    browser = playwright.chromium.launch(
+                        headless=True,
+                        executable_path=edge,
+                        args=["--no-sandbox", "--disable-gpu"],
                     )
-                finally:
-                    browser.close()
-        except PlaywrightError as error:
+                    try:
+                        page = browser.new_page(viewport={"width": 794, "height": 1123})
+                        page.goto(Path(html_path).as_uri(), wait_until="networkidle", timeout=60000)
+                        page.emulate_media(media="print")
+                        page.pdf(
+                            path=pdf_path,
+                            format="A4",
+                            print_background=True,
+                            prefer_css_page_size=True,
+                            display_header_footer=False,
+                            margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
+                        )
+                    finally:
+                        browser.close()
+
+                with open(pdf_path, "rb") as pdf_file:
+                    response.write(pdf_file.read())
+            return response
+        except Exception as error:
             logger.warning(
-                "Playwright could not render submission %s; using ReportLab fallback: %s",
+                "Playwright could not render submission %s; trying WeasyPrint: %s",
                 submission.pk,
                 error,
             )
-            response.write(_reportlab_submission_pdf(submission, review, font_path))
-        else:
-            with open(pdf_path, "rb") as pdf_file:
-                response.write(pdf_file.read())
-    return response
+
+    # 2) PythonAnywhere fallback: WeasyPrint (proper Bangla shaping + CSS)
+    if WeasyHTML is not None:
+        try:
+            pdf_bytes = WeasyHTML(string=html, base_url=str(settings.BASE_DIR)).write_pdf()
+            response.write(pdf_bytes)
+            return response
+        except Exception as error:
+            logger.warning(
+                "WeasyPrint could not render submission %s; falling back to browser print: %s",
+                submission.pk,
+                error,
+            )
+
+    # 3) Final fallback: exact HTML page with print/Save-as-PDF bar (never breaks Bangla)
+    print_toolbar = """
+    <style>
+      @media print { .exam-print-toolbar { display: none !important; } }
+      .exam-print-toolbar {
+        position: sticky; top: 0; z-index: 9999;
+        background: #111827; color: #fff; padding: 10px 16px;
+        display: flex; justify-content: space-between; align-items: center;
+        font-family: sans-serif;
+      }
+      .exam-print-toolbar button {
+        background: #16a34a; color: #fff; border: 0; border-radius: 6px;
+        padding: 8px 16px; font-weight: 600; cursor: pointer;
+      }
+    </style>
+    <div class="exam-print-toolbar">
+      <span>প্রিন্ট ডায়ালগ থেকে "Save as PDF" সিলেক্ট করে ডাউনলোড করুন</span>
+      <button type="button" onclick="window.print()">Download / Print PDF</button>
+    </div>
+    """
+    if "</body>" in html:
+        html = html.replace("</body>", f"{print_toolbar}</body>", 1)
+    else:
+        html = print_toolbar + html
+
+    return HttpResponse(html, content_type="text/html; charset=utf-8")
