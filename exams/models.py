@@ -397,7 +397,7 @@ class QuestionImage(models.Model):
 class Submission(models.Model):
     exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="submissions")
     student_name = models.CharField("নাম", max_length=150)
-    student_id = models.CharField("রোল/ID", max_length=100)
+    student_id = models.CharField("রোল/ID", max_length=100, blank=True)
     student_email = models.EmailField("ইমেইল", max_length=254, blank=True)
     answers = models.JSONField(default=dict)
     score = models.PositiveIntegerField(default=0)

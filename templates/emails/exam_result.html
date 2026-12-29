@@ -19,7 +19,7 @@
       <div style="max-width:320px;height:10px;margin:0 auto;background:#e8ebf4;border-radius:10px;text-align:left;font-size:0;line-height:0;">
         <div style="width:{{ percent }}%;max-width:100%;height:10px;background:#00a896;border-radius:10px;">&nbsp;</div>
       </div>
-      <div style="margin-top:14px;color:#606987;font-size:13px;">রোল/ID: <strong style="color:#303957;">{{ student_id }}</strong></div>
+      {% if student_id %}<div style="margin-top:14px;color:#606987;font-size:13px;">রোল/ID: <strong style="color:#303957;">{{ student_id }}</strong></div>{% endif %}
     </td>
   </tr>
 </table>

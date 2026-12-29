@@ -139,11 +139,11 @@
           <h3>পরীক্ষার্থীর তথ্য</h3>
           <div class="fields">
             <label><span>তোমার পুরো নাম <b>*</b></span><input name="name" type="text" autocomplete="name" maxlength="150" placeholder="যেমন: Md. Joy" required aria-required="true"><small></small></label>
-            <label><span>রোল / ID <b>*</b></span><input id="student_id" name="student_id" type="text" autocomplete="off" maxlength="100" placeholder="যেমন: 12" required aria-required="true"><small></small></label>
-            <label><span>ইমেইল <b>*</b></span><input name="student_email" type="email" autocomplete="email" maxlength="254" placeholder="যেমন: student@example.com" required aria-required="true"><span class="field-help">ফলাফল ও History Code এই ইমেইলে পাঠানো হবে।</span><small></small></label>
+            <label><span>রোল / ID (ঐচ্ছিক)</span><input id="student_id" name="student_id" type="text" autocomplete="off" maxlength="100" placeholder="যেমন: 12"><small></small></label>
+            <label><span>ইমেইল (ঐচ্ছিক)</span><input name="student_email" type="email" autocomplete="email" maxlength="254" placeholder="যেমন: student@example.com"><span class="field-help">ইমেইল দিলে ফলাফল ও History Code পাঠানো হবে।</span><small></small></label>
           </div>
           <button type="button" class="submit" id="start">পরীক্ষা শুরু করুন</button>
-          <button type="button" class="plain" id="edit" hidden>নাম বা রোল ঠিক করুন</button>
+          <button type="button" class="plain" id="edit" hidden>তথ্য ঠিক করুন</button>
         </div>
 
         <div id="paper" hidden>
@@ -229,12 +229,9 @@
     if (input.name === "name") {
       ok = value.length >= 2;
       message = "নাম লিখতেই হবে (কমপক্ষে ২ অক্ষর)।";
-    } else if (input.name === "student_id") {
-      ok = value.length > 0;
-      message = "রোল বা ID লিখতে হবে।";
     } else if (input.name === "student_email") {
-      ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-      message = value ? "সঠিক ইমেইল ঠিকানা লিখুন।" : "ইমেইল লিখতে হবে।";
+      ok = !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+      message = value ? "সঠিক ইমেইল ঠিকানা লিখুন।" : "";
     }
     var label = input.closest("label");
     label.className = ok ? "good" : "wrong";

@@ -162,7 +162,7 @@
     {% if exam.instruction %}<div class="instruction">{{ exam.instruction }}</div>{% endif %}
     <div class="student-row">
       <span>নাম: {{ submission.student_name }}</span>
-      <span>রোল/ID: {{ submission.student_id }}</span>
+      {% if submission.student_id %}<span>রোল/ID: {{ submission.student_id }}</span>{% endif %}
       <span>স্কোর: {{ submission.score }}/{{ submission.total }}</span>
     </div>
   </header>

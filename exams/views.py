@@ -15,11 +15,13 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.http import content_disposition_header
 import logging
 import shutil
 import subprocess
 import tempfile
 import os
+import unicodedata
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -38,6 +40,18 @@ def _pdf_image_data_uri(image_file):
     with image_file.open("rb") as source:
         image_data = base64.b64encode(source.read()).decode("ascii")
     return f"data:{content_type};base64,{image_data}"
+
+
+def _pdf_student_filename(name):
+    safe_characters = []
+    for character in name.strip():
+        if character.isspace():
+            if safe_characters and safe_characters[-1] != "-":
+                safe_characters.append("-")
+            continue
+        if unicodedata.category(character)[0] in {"L", "M", "N"} or character in "-_":
+            safe_characters.append(character)
+    return "".join(safe_characters).strip("-_") or "student"
 
 
 def attach_question_images(exam, questions):
@@ -176,38 +190,21 @@ def submit_exam(request):
     student_email = request.POST.get("student_email", "").strip()
     questions = attach_question_images(exam, exam.get_questions())
 
-    if not name and not student_id:
-        return render(request, "exam.html", {
-            "exam": exam,
-            "questions": questions,
-            "error": "নাম এবং রোল/ID লিখুন।",
-        })
     if not name:
         return render(request, "exam.html", {
             "exam": exam,
             "questions": questions,
             "error": "তোমার পুরো নাম লিখুন।",
         })
-    if not student_id:
-        return render(request, "exam.html", {
-            "exam": exam,
-            "questions": questions,
-            "error": "রোল / ID অবশ্যই দিতে হবে।",
-        })
-    if not student_email:
-        return render(request, "exam.html", {
-            "exam": exam,
-            "questions": questions,
-            "error": "ফলাফল ও History Code ইমেইলে পেতে ইমেইল ঠিকানা লিখুন।",
-        })
-    try:
-        validate_email(student_email)
-    except ValidationError:
-        return render(request, "exam.html", {
-            "exam": exam,
-            "questions": questions,
-            "error": "সঠিক ইমেইল ঠিকানা লিখুন।",
-        })
+    if student_email:
+        try:
+            validate_email(student_email)
+        except ValidationError:
+            return render(request, "exam.html", {
+                "exam": exam,
+                "questions": questions,
+                "error": "সঠিক ইমেইল ঠিকানা লিখুন।",
+            })
 
     answers = {}
     score = 0
@@ -254,17 +251,19 @@ def submit_exam(request):
         result_url = request.build_absolute_uri(
             f"/submission/{submission.id}/pdf/?code={submission.history_code}"
         )
+        email_lines = [f"নাম: {name}"]
+        if student_id:
+            email_lines.append(f"রোল/ID: {student_id}")
+        email_lines.extend([
+            f"পরীক্ষা: {exam.title}",
+            f"প্রাপ্ত নম্বর: {score}/{len(questions)}",
+            f"History Code: {submission.history_code}",
+            f"ফলাফল PDF: {result_url}",
+        ])
         try:
             sent_count = send_branded_email(
                 f"{exam.title} — পরীক্ষার ফলাফল",
-                (
-                    f"নাম: {name}\n"
-                    f"রোল/ID: {student_id}\n"
-                    f"পরীক্ষা: {exam.title}\n"
-                    f"প্রাপ্ত নম্বর: {score}/{len(questions)}\n"
-                    f"History Code: {submission.history_code}\n"
-                    f"ফলাফল PDF: {result_url}\n"
-                ),
+                "\n".join(email_lines),
                 "emails/exam_result.html",
                 {
                     "heading": "পরীক্ষার ফলাফল তৈরি",
@@ -326,9 +325,10 @@ def submission_pdf(request, submission_id):
 
     response = HttpResponse(content_type="application/pdf")
     preview = request.GET.get("preview") == "1"
-    disposition = "inline" if preview else "attachment"
-    response["Content-Disposition"] = (
-        f'{disposition}; filename="exam-{submission.history_code}.pdf"'
+    student_name = _pdf_student_filename(submission.student_name)
+    response["Content-Disposition"] = content_disposition_header(
+        as_attachment=not preview,
+        filename=f"{student_name}-Exam-Ghor.pdf",
     )
     font_path = (settings.BASE_DIR / "fonts" / "kalpurush.ttf").resolve()
     if not font_path.exists():

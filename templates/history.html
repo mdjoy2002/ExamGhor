@@ -105,7 +105,7 @@
         <h2>{{ submission.exam.title }}</h2>
         <div class="meta">
           <span>{{ submission.student_name }}</span>
-          <span>রোল/ID {{ submission.student_id }}</span>
+          {% if submission.student_id %}<span>রোল/ID {{ submission.student_id }}</span>{% endif %}
           <span>{{ submission.submitted_at }}</span>
         </div>
       </div>

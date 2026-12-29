@@ -67,6 +67,7 @@ Admin-এর **প্রশ্ন** field-এ এই format paste করুন:
    mkvirtualenv --python=/usr/bin/python3.12 examghor
    cd ~/ExamGhor
    pip install -r requirements.txt
+   python -m playwright install chromium
    cp .env.example .env
    ```
 
@@ -103,7 +104,7 @@ PDF generation-এ Playwright Chromium লাগে; PythonAnywhere-এ deploy �
 
 ## ফলাফল ইমেইল
 
-পরীক্ষার পেজে নাম ও রোল/ID-এর পাশাপাশি ছাত্র ঐচ্ছিকভাবে ইমেইল দিতে পারবে। জমা দিলে ফলাফল, প্রাপ্ত নম্বর এবং History Code ইমেইলে পাঠানো হবে।
+পরীক্ষার পেজে নাম বাধ্যতামূলক; রোল/ID ও ইমেইল ঐচ্ছিক। ইমেইল দিলে ফলাফল, প্রাপ্ত নম্বর এবং History Code পাঠানো হবে। ইমেইল না দিলেও পরীক্ষা জমা হবে, ফলাফল সঙ্গে সঙ্গে দেখাবে এবং History Code result page-এ পাওয়া যাবে।
 
 SMTP চালু করতে `.env.example`-কে `.env` করে actual values দিন, অথবা hosting provider-এর environment-variable settings ব্যবহার করুন:
 

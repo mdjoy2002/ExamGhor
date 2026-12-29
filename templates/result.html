@@ -50,6 +50,10 @@
   .actions { display:flex; flex-wrap:wrap; gap:8px; }
   .actions a { padding:8px 15px; border:1px solid var(--ink); border-radius:6px; color:var(--ink); text-decoration:none; font-weight:700; }
   .actions a.main { background:var(--ink); color:#fff; }
+  .pdf-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .pdf-actions a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border:2px solid var(--ink); border-radius:8px; color:var(--ink); background:#fff; text-align:center; text-decoration:none; font-weight:800; }
+  .pdf-actions a.download { background:var(--sun); }
+  .pdf-actions a:hover { transform:translateY(-1px); box-shadow:0 4px 10px rgba(31,42,107,.14); }
 
   details { margin-top:14px; border-top:1px dashed var(--line); padding-top:12px; }
   summary { cursor:pointer; color:var(--ink); font-weight:700; }
@@ -86,6 +90,7 @@
     .score { min-width:64px; padding:5px 8px; }
     .score b { font-size:22px; }
     .actions a { flex:1 1 130px; text-align:center; }
+    .pdf-actions { grid-template-columns:1fr; }
     .q { padding:12px 10px; }
   }
   @media(prefers-reduced-motion:reduce) { .drift { display:none; } .entry, .score { animation:none; } .meter i { transition:none; } }
@@ -112,8 +117,10 @@
     {% endif %}
     <div class="actions">
       <a class="main" href="/history/?code={{ history_code }}">History দেখুন</a>
-      <a href="/submission/{{ submission_id }}/pdf/?code={{ history_code }}">PDF ডাউনলোড</a>
-      <a href="/submission/{{ submission_id }}/pdf/?code={{ history_code }}&amp;preview=1" target="_blank" rel="noopener">PDF দেখুন</a>
+    </div>
+    <div class="pdf-actions" aria-label="পরীক্ষার PDF">
+      <a class="download" href="{% url 'submission_pdf' submission_id %}?code={{ history_code }}">PDF ডাউনলোড</a>
+      <a href="{% url 'submission_pdf' submission_id %}?code={{ history_code }}&amp;preview=1" target="_blank" rel="noopener">PDF দেখুন</a>
     </div>
   </section>
 

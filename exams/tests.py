@@ -390,7 +390,6 @@ class ResultReviewTests(TestCase):
             "/submit/",
             {
                 "name": "শিক্ষার্থী",
-                "student_id": "101",
                 "student_email": "student@example.com",
                 "question_0": "ক",
             },
@@ -399,8 +398,10 @@ class ResultReviewTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["student@example.com"])
         self.assertIn("প্রাপ্ত নম্বর: 1/1", mail.outbox[0].body)
+        self.assertNotIn("রোল/ID:", mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
         self.assertIn('src="cid:exam-ghor-owl"', mail.outbox[0].alternatives[0][0])
+        self.assertNotIn("রোল/ID:", mail.outbox[0].alternatives[0][0])
         email_parts = mail.outbox[0].message().walk()
         self.assertTrue(
             any(
@@ -448,7 +449,7 @@ class ResultReviewTests(TestCase):
         self.assertIn("email-shell", email.alternatives[0][0])
         self.assertIn("আপনার প্রাপ্ত নম্বর", email.alternatives[0][0])
 
-    def test_exam_page_requires_student_email_for_result_delivery(self):
+    def test_exam_page_requires_name_and_marks_roll_and_email_optional(self):
         exam = Exam.objects.create(
             code="EMAIL01",
             title="Email Field",
@@ -462,34 +463,18 @@ class ResultReviewTests(TestCase):
         session.save()
 
         response = self.client.get("/exam/")
+        html = response.content.decode()
 
         self.assertContains(response, 'name="student_email"')
-        self.assertContains(response, 'required aria-required="true"')
-        self.assertContains(response, "ফলাফল ও History Code এই ইমেইলে পাঠানো হবে।")
+        self.assertRegex(html, r'<input[^>]*name="name"[^>]*required')
+        self.assertNotRegex(html, r'<input[^>]*name="student_id"[^>]*required')
+        self.assertNotRegex(html, r'<input[^>]*name="student_email"[^>]*required')
+        self.assertContains(response, "ইমেইল দিলে ফলাফল ও History Code পাঠানো হবে।")
 
-    def test_exam_page_marks_name_and_student_id_required(self):
+    def test_submit_requires_name(self):
         exam = Exam.objects.create(
-            code="REQ001",
-            title="Mandatory Identity",
-            duration=10,
-            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
-            answer_text="১-ক",
-            published=True,
-        )
-        session = self.client.session
-        session["student_exam_id"] = exam.id
-        session.save()
-
-        response = self.client.get("/exam/")
-
-        self.assertContains(response, 'name="name"')
-        self.assertContains(response, 'name="student_id"')
-        self.assertContains(response, 'required aria-required="true"')
-
-    def test_submit_requires_student_id(self):
-        exam = Exam.objects.create(
-            code="ROLL01",
-            title="রোল প্রয়োজন পরীক্ষা",
+            code="NAME01",
+            title="Name Required",
             duration=10,
             questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
             answer_text="১-ক",
@@ -501,16 +486,17 @@ class ResultReviewTests(TestCase):
 
         response = self.client.post(
             "/submit/",
-            {"name": "শিক্ষার্থী", "student_id": "   ", "question_0": "ক"},
+            {"name": "   ", "question_0": "ক"},
         )
 
-        self.assertContains(response, "রোল / ID অবশ্যই দিতে হবে।")
+        self.assertContains(response, "তোমার পুরো নাম লিখুন।")
         self.assertEqual(Submission.objects.filter(exam=exam).count(), 0)
 
-    def test_submit_requires_student_email(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_submit_accepts_missing_optional_roll_and_email(self):
         exam = Exam.objects.create(
-            code="MAILREQ1",
-            title="ইমেইল আবশ্যক",
+            code="OPTION1",
+            title="ঐচ্ছিক তথ্য",
             duration=10,
             questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
             answer_text="১-ক",
@@ -522,10 +508,48 @@ class ResultReviewTests(TestCase):
 
         response = self.client.post(
             "/submit/",
-            {"name": "শিক্ষার্থী", "student_id": "101", "question_0": "ক"},
+            {"name": "শিক্ষার্থী", "question_0": "ক"},
         )
 
-        self.assertContains(response, "ফলাফল ও History Code ইমেইলে পেতে ইমেইল ঠিকানা লিখুন।")
+        submission = Submission.objects.get(exam=exam)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, submission.history_code)
+        self.assertContains(
+            response,
+            f'href="/submission/{submission.id}/pdf/?code={submission.history_code}"',
+        )
+        self.assertContains(
+            response,
+            f'href="/submission/{submission.id}/pdf/?code={submission.history_code}&amp;preview=1"',
+        )
+        self.assertNotContains(response, "ইমেইল পাঠানো যায়নি")
+        self.assertEqual(submission.student_id, "")
+        self.assertEqual(submission.student_email, "")
+        self.assertEqual(mail.outbox, [])
+
+    def test_submit_rejects_invalid_optional_email_when_provided(self):
+        exam = Exam.objects.create(
+            code="BADMAIL1",
+            title="Invalid email",
+            duration=10,
+            questions_text="১. প্রশ্ন?\nক. এক\nখ. দুই\nগ. তিন\nঘ. চার",
+            answer_text="১-ক",
+            published=True,
+        )
+        session = self.client.session
+        session["student_exam_id"] = exam.id
+        session.save()
+
+        response = self.client.post(
+            "/submit/",
+            {
+                "name": "শিক্ষার্থী",
+                "student_email": "not-an-email",
+                "question_0": "ক",
+            },
+        )
+
+        self.assertContains(response, "সঠিক ইমেইল ঠিকানা লিখুন।")
         self.assertEqual(Submission.objects.filter(exam=exam).count(), 0)
 
     def test_exam_page_timer_uses_admin_duration(self):
@@ -690,7 +714,6 @@ class ResultReviewTests(TestCase):
         submission = Submission.objects.create(
             exam=exam,
             student_name="ছাত্র",
-            student_id="55",
             answers={"0": "খ"},
             score=0,
             total=1,
@@ -698,6 +721,7 @@ class ResultReviewTests(TestCase):
         self.assertTrue(submission.history_code)
         response = self.client.get("/history/", {"code": submission.history_code})
         self.assertContains(response, "ইতিহাস পরীক্ষা")
+        self.assertNotContains(response, "রোল/ID")
         self.assertContains(response, "উত্তর বিস্তারিত দেখুন")
         self.assertContains(response, "আপনার উত্তর")
         self.assertContains(response, "সঠিক উত্তর")
@@ -715,7 +739,7 @@ class ResultReviewTests(TestCase):
         )
         submission = Submission.objects.create(
             exam=exam,
-            student_name="ছাত্র",
+            student_name="শিক্ষার্থী Joy",
             student_id="55",
             answers={"0": "ক"},
             score=1,
@@ -727,6 +751,10 @@ class ResultReviewTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertEqual(
+            response["Content-Disposition"],
+            "attachment; filename*=utf-8''%E0%A6%B6%E0%A6%BF%E0%A6%95%E0%A7%8D%E0%A6%B7%E0%A6%BE%E0%A6%B0%E0%A7%8D%E0%A6%A5%E0%A7%80-Joy-Exam-Ghor.pdf",
+        )
         self.assertIn(b"%PDF", response.content[:8])
 
     def test_submission_pdf_embeds_uploaded_question_image(self):
