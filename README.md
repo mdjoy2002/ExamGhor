@@ -68,8 +68,11 @@ Admin-এর **প্রশ্ন** field-এ এই format paste করুন:
    cd ~/ExamGhor
    pip install -r requirements.txt
    python -m playwright install chromium
+   python -m playwright install --list
    cp .env.example .env
    ```
+
+   Browser install ও list command দুটোই Web app-এর `examghor` virtualenv সক্রিয় রেখে চালান। তালিকায় Chromium executable না থাকলে Web app সেটি চালাতে পারবে না।
 
 3. `.env`-এ `DJANGO_SECRET_KEY`-এর জন্য নতুন random key, `DJANGO_ALLOWED_HOSTS`-এ আপনার PythonAnywhere domain এবং SMTP details বসান। `.env` Git-এ ignore করা আছে—এটি GitHub-এ push করবেন না।
 4. PythonAnywhere Web tab-এ Manual Configuration দিয়ে web app তৈরি করে virtualenv হিসেবে `examghor` নির্বাচন করুন।
