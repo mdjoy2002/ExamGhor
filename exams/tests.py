@@ -12,6 +12,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
+from playwright.sync_api import Error as PlaywrightError
 
 from .context_processors import visitor_stats
 from .models import (
@@ -788,13 +789,18 @@ class ResultReviewTests(TestCase):
                         content_type="image/png",
                     ),
                 )
-                response = self.client.get(
-                    f"/submission/{submission.id}/pdf/",
-                    {"code": submission.history_code},
-                )
+                with patch(
+                    "exams.views.sync_playwright",
+                    side_effect=PlaywrightError("browser executable unavailable"),
+                ):
+                    response = self.client.get(
+                        f"/submission/{submission.id}/pdf/",
+                        {"code": submission.history_code},
+                    )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn(b"%PDF", response.content[:8])
         self.assertIn(b"/Subtype /Image", response.content)
 
     def test_pdf_template_includes_owl_and_brand_with_configured_watermark(self):

@@ -67,12 +67,10 @@ Admin-এর **প্রশ্ন** field-এ এই format paste করুন:
    mkvirtualenv --python=/usr/bin/python3.12 examghor
    cd ~/ExamGhor
    pip install -r requirements.txt
-   python -m playwright install chromium
-   python -m playwright install --list
    cp .env.example .env
    ```
 
-   Browser install ও list command দুটোই Web app-এর `examghor` virtualenv সক্রিয় রেখে চালান। তালিকায় Chromium executable না থাকলে Web app সেটি চালাতে পারবে না।
+   PDF তৈরিতে Chromium থাকলে সেটি ব্যবহার হবে; Chromium না থাকলে ReportLab বিকল্প renderer চালাবে। তাই PythonAnywhere Free account-এ browser download করতে হবে না। Bengali PDF text shaping-এর জন্য `uharfbuzz` এবং `fonts/kalpurush.ttf` ফাইলটি deployment-এ থাকতে হবে।
 
 3. `.env`-এ `DJANGO_SECRET_KEY`-এর জন্য নতুন random key, `DJANGO_ALLOWED_HOSTS`-এ আপনার PythonAnywhere domain এবং SMTP details বসান। `.env` Git-এ ignore করা আছে—এটি GitHub-এ push করবেন না।
 4. PythonAnywhere Web tab-এ Manual Configuration দিয়ে web app তৈরি করে virtualenv হিসেবে `examghor` নির্বাচন করুন।
@@ -96,14 +94,14 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 
 SQLite database, uploaded `media/` এবং `.env` GitHub-এ অন্তর্ভুক্ত নয়। নতুন deployment-এ `migrate` ও `createsuperuser` চালিয়ে data তৈরি করুন। আগের exam বা uploaded image রাখতে চাইলে database ও media আলাদাভাবে secure উপায়ে transfer করুন।
 
-PDF generation-এ Playwright Chromium লাগে; PythonAnywhere-এ deploy করার আগে Chromium/system dependency support যাচাই করুন।
+PDF তৈরির জন্য Chromium ঐচ্ছিক। Chromium অনুপস্থিত হলে ReportLab fallback ব্যবহার হয়; fallback PDF-এর layout browser-rendered PDF থেকে কিছুটা আলাদা হতে পারে।
 
 ## Render/Railway/অন্যান্য Python Hosting
 
 - Build command: `pip install -r requirements.txt && python manage.py collectstatic --noinput`
 - Start command: `gunicorn examproject.wsgi:application`
 - ৮০০০ বা প্ল্যাটফর্ম প্রদত্ত PORT নয়, Gunicorn চালাতে উপরের Start command যথেষ্ট।
-- PDF তৈরি করতে Chromium browser-ও লাগবে: deploy build-এর সময় `python -m playwright install chromium` চালান। Linux hosting-এ Chromium-এর system dependencies-ও উপলভ্য থাকতে হবে।
+- PDF তৈরির জন্য Chromium ঐচ্ছিক। Chromium ইনস্টল না থাকলে ReportLab fallback ব্যবহার হয়; fallback PDF-এর layout browser-rendered PDF থেকে কিছুটা আলাদা হতে পারে।
 
 ## ফলাফল ইমেইল
 
